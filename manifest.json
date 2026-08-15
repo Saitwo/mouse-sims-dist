@@ -1,0 +1,17 @@
+{
+  "name": "mouse-sims",
+  "short_name": "mouse-sims",
+  "description": "位置情報 × ネズミ繁殖シミュレーション",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#161b22",
+  "icons": [
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

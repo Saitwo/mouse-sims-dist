@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <!-- 検索エンジンに載せない（配布は友人向けのテスト版。robots.txt と併用） -->
+  <meta name="robots" content="noindex,nofollow">
+  <title>mouse-sims v4</title>
+  <!-- T15: PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* 合言葉ゲート */
+    #gate { position: fixed; inset: 0; z-index: 9999; background: #0d1117;
+            display: flex; align-items: center; justify-content: center;
+            flex-direction: column; gap: 12px; padding: 24px; text-align: center; }
+    #gatePw { background: #1b202a; border: 1px solid #333c4c; border-radius: 8px;
+              color: #e8ecf4; padding: 10px 12px; font-size: 16px; text-align: center; width: 200px; }
+    #gateGo { background: #2b5fa8; border: 1px solid #3a76c9; border-radius: 8px;
+              color: #e8ecf4; padding: 10px 12px; font-size: 15px; min-width: 200px; }
+    #gateErr { font-size: 11px; color: #ff7a7a; min-height: 14px; }
+    /* デバッグバー（日送り） */
+    #debug-bar { display: none; gap: 6px; align-items: center; flex-wrap: wrap;
+                 padding: 6px 8px; background: #1b1030; border-top: 1px solid #4a2d6e; }
+    #debug-day { font-size: 11px; color: #b39ddb; min-width: 54px; }
+    .dbg-btn { background: #3a2159; border: 1px solid #5b3a8a; border-radius: 6px;
+               color: #e8ecf4; padding: 6px 10px; font-size: 13px; }
+    #gateVer { font-size: 10px; color: #4a5468; }
+    body {
+      background: #0d1117;
+      color: #cdd9e5;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #hud {
+      display: flex;
+      gap: 4px;
+      padding: 4px 8px;
+      background: #161b22;
+      font-size: 10px;
+      border-bottom: 1px solid #30363d;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    #hud b { color: #7ee787; }
+    #h-actions-wrap b { color: #f0883e; }
+    #h-reach-wrap b { color: #40c8ff; }
+    #map-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    #panel {
+      flex-shrink: 0;
+      background: #161b22;
+      border-top: 1px solid #30363d;
+      padding: 9px 12px 10px;
+      min-height: 82px;
+    }
+    #panel-msg {
+      font-size: 13px;
+      color: #adbac7;
+      margin-bottom: 7px;
+      min-height: 18px;
+    }
+    #panel-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 7px 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    #btn-explore  { background: #1f6feb; color: #fff; }
+    #btn-nest     { background: #238636; color: #fff; display: none; }
+    #btn-migrate  { background: #6e40c9; color: #fff; display: none; }
+    #btn-colonize { background: #b45309; color: #fff; display: none; }
+    #btn-cancel   { background: #444c56; color: #cdd9e5; display: none; }
+    #btn-tend     { background: #0f766e; color: #fff; display: none; }
+    #btn-gps      { background: #1b4d8e; color: #fff; }
+    #btn-overview { background: #2d4a6b; color: #fff; }
+    #credit {
+      flex-shrink: 0;
+      font-size: 9px;
+      color: #484f58;
+      text-align: right;
+      padding: 2px 8px;
+      background: #0d1117;
+    }
+    /* 施設バー：T13 施設をタップ → ヒートマップで隣接ボーナスを可視化 → 2段階確定 */
+    #fac-bar {
+      flex-shrink: 0;
+      display: flex;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #0f1922;
+      border-top: 1px solid #30363d;
+      overflow-x: auto;
+    }
+    .fac-btn {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      background: #21262d;
+      color: #cdd9e5;
+      line-height: 1;
+    }
+    .fac-btn.active {
+      background: #0f766e;
+      border-color: #14b8a6;
+      color: #fff;
+    }
+    /* T22: オンボーディング・凡例・朝の受け取り */
+    #onboard {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(13,17,23,0.95);
+      padding: 14px 16px 18px;
+      z-index: 200;
+      border-top: 2px solid #1f6feb;
+    }
+    #onboard-step-text {
+      font-size: 14px;
+      color: #cdd9e5;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    #morning-panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(13,17,23,0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    #morning-content {
+      background: #1c2128;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 20px 16px;
+      margin: 0 16px;
+      max-width: 340px;
+      width: 100%;
+    }
+    #morning-msg {
+      font-size: 14px;
+      color: #cdd9e5;
+      line-height: 1.6;
+      margin-bottom: 12px;
+      white-space: pre-line;
+    }
+    #legend-panel {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #161b22;
+      border-top: 1px solid #30363d;
+      padding: 12px 16px;
+      z-index: 199;
+      display: none;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+    .legend-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 6px; font-size: 12px; color: #cdd9e5;
+    }
+    .legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; border: 1px solid #444; }
+    .onboard-btn {
+      background: #444c56; color: #cdd9e5; border: none;
+      border-radius: 6px; padding: 6px 14px; font-size: 12px;
+      cursor: pointer; margin-top: 4px;
+    }
+    .fac-desc {
+      font-size: 9px; font-weight: normal; color: #8b949e;
+      display: block; margin-top: 1px; line-height: 1.2;
+    }
+  </style>
+</head>
+<body>
+  <!-- 合言葉ゲート（通りすがり対策。**セキュリティではない**）
+       合言葉はこのHTMLに平文で入っており、ソースを見れば読める。
+       データ(geojson)もURLを直接叩けば取れる。これは鍵ではなく心理的な壁。
+       本当に見せたくないものは配布物に入れないこと（docs/devlog は開発リポにのみ置く）。 -->
+  <div id="gate">
+    <div style="font-size:40px">🐭</div>
+    <div style="font-size:17px;font-weight:600">mouse-sims（テスト版）</div>
+    <div style="font-size:12px;color:#8b97ab;line-height:1.6">
+      友人向けのテスト版です。<br>お伝えした合言葉を入れてください。
+    </div>
+    <input id="gatePw" type="text" placeholder="合言葉" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="gateGo">はじめる</button>
+    <div id="gateErr"></div>
+    <div id="gateVer"></div>
+  </div>
+
+  <div id="hud">
+    <span>🐭 人口 <b id="h-pop">0</b></span>
+    <span id="h-actions-wrap">⚡ 手数 <b id="h-actions">8</b></span>
+    <span>🗺 版図 <b id="h-spread">0</b></span>
+    <span>🍚 食料 <b id="h-mat-kasu">0</b></span>
+    <span>🔩 資材 <b id="h-mat-otoshi">0</b></span>
+    <span>🌾 わら <b id="h-mat-kusa">0</b></span>
+    <span><button onclick="toggleLegend()" style="background:none;border:1px solid #444c56;border-radius:4px;color:#8b949e;font-size:10px;padding:1px 5px;cursor:pointer">？ 凡例</button></span>
+  </div>
+  <div id="map-wrap">
+    <canvas id="map"></canvas>
+  </div>
+  <div id="panel">
+    <div id="panel-msg">読み込み中…</div>
+    <div id="panel-btns">
+      <button class="btn" id="btn-explore"  onclick="doExplore()">🚶 外出</button>
+      <button class="btn" id="btn-nest"     onclick="doMakeNest()">🏠 巣を作る</button>
+      <button class="btn" id="btn-migrate"  onclick="doStartMigrate()">🏃 移住</button>
+      <button class="btn" id="btn-colonize" onclick="doStartColonize()">🏴 開拓</button>
+      <button class="btn" id="btn-cancel"   onclick="doCancelAction()">✕ キャンセル</button>
+      <button class="btn" id="btn-tend"     onclick="doTend()">🍚 世話</button>
+      <button class="btn" id="btn-gps"      onclick="doGetGPS()">📍 GPS</button>
+      <button class="btn" id="btn-overview" onclick="doToggleView()">🔍 周辺</button>
+    </div>
+  </div>
+  <div id="fac-bar">
+    <button class="fac-btn" id="fac-nest"   onclick="doSelectFacility('住居')">🕳 住居<span class="fac-desc">人口の上限を増やす。食料20。</span></button>
+    <button class="fac-btn" id="fac-feed"   onclick="doSelectFacility('納屋')">🌾 納屋<span class="fac-desc">食料の採集速度を増やす。わら20。</span></button>
+    <button class="fac-btn" id="fac-bridge" onclick="doSelectFacility('橋')">🌉 橋<span class="fac-desc">大通りを渡れる。街道型3つ解放。資材40。</span></button>
+    <button class="fac-btn" id="fac-stop"   onclick="doSelectFacility('停留所')">🚌 停留所<span class="fac-desc">溢れが遠くまで飛ぶ。街道型5つ解放。資材30+わら30。</span></button>
+    <button class="fac-btn" id="fac-cellar" onclick="doSelectFacility('地下室')">🪨 地下室<span class="fac-desc">人口上限を大きく増やす。大区画型3つ解放。わら50。</span></button>
+    <button class="fac-btn" id="fac-tower"  onclick="doSelectFacility('見張り台')">🗼 見張り台<span class="fac-desc">周囲の巣を自動で世話する。住宅型10解放。食料40+資材30。</span></button>
+    <button class="fac-btn" id="fac-cancel" onclick="doCancelFacility()" style="display:none">✕ やめる</button>
+  </div>
+  <!-- デバッグバー（既定は非表示。クレジットを5回タップで出る） -->
+  <div id="debug-bar" style="display:none">
+    <span id="debug-day">day 0</span>
+    <button class="dbg-btn" onclick="doAdvanceDay(1)">+1日</button>
+    <button class="dbg-btn" onclick="doAdvanceDay(7)">+7日</button>
+    <button class="dbg-btn" onclick="doAdvanceDay(30)">+30日</button>
+    <button class="dbg-btn" id="btn-reset" onclick="doResetGame()">🗑 最初から</button>
+    <button class="dbg-btn" onclick="toggleDebugMode()">閉じる</button>
+  </div>
+  <div id="credit" onclick="creditTap()">© OpenStreetMap contributors / ODbL</div>
+
+  <!-- T22: オンボーディング（初回の導線・3〜4ステップ）-->
+  <div id="onboard" style="display:none">
+    <div id="onboard-step-text">① 🚶「外出」を押して周辺の街区を探索しよう</div>
+    <button class="onboard-btn" onclick="skipOnboard()">スキップ</button>
+  </div>
+
+  <!-- T22: 朝の受け取り（hitchLog を使って日またぎ表示） -->
+  <div id="morning-panel">
+    <div id="morning-content">
+      <div id="morning-msg"></div>
+      <button class="onboard-btn" onclick="closeMorning()">閉じる</button>
+    </div>
+  </div>
+
+  <!-- T22: 凡例（色の意味） -->
+  <div id="legend-panel">
+    <div style="font-size:11px;color:#8b949e;margin-bottom:8px;font-weight:600">凡例（色の意味）</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#1c2128"></div>未訪問の街区</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#1d3045"></div>訪問済み・直近7日の外（置けない）</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#2a4d6a"></div>訪問済み・行動範囲内（巣を置ける）</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:rgb(130,92,35)"></div>巣がある街区（充填率で色が変わる）</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#5a2d82"></div>移住先候補</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#7d3c12"></div>開拓先候補</div>
+    <div style="font-size:11px;color:#8b949e;margin:6px 0 4px;font-weight:600">街区の型と採れる素材</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#1c2128;border:1px solid #444c56;"></div>住宅型（細道が多い）→ 🍚 食料</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:rgba(96,160,255,0.5)"></div>街道型（幹線道路に接する）→ 🔩 資材</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:rgba(100,200,100,0.45)"></div>大区画型（広い・隣接が少ない）→ 🌾 わら</div>
+    <button class="onboard-btn" onclick="document.getElementById('legend-panel').style.display='none'">閉じる</button>
+  </div>
+
+<script>
+'use strict';
+
+/* ── T15: ビルドID（PWAキャッシュバスター） ── */
+const BUILD = '20260815';
+
+/* ── 合言葉ゲート（通りすがり対策。セキュリティではない）──────────
+ * 合言葉はこのファイルに平文で入るので、ソースを見れば読める。
+ * データもURLを直接叩けば取れる。**鍵ではなく心理的な壁**として運用する。
+ * 変えるときはここ1か所。sessionStorage なのでブラウザを閉じると再入力になる。 */
+const GATE_PW  = 'nezumi-2026';
+const GATE_KEY = 'mouse-sims-v4-gate';
+(function () {
+  const gate = document.getElementById('gate');
+  document.getElementById('gateVer').textContent = 'v' + BUILD;
+  if (sessionStorage.getItem(GATE_KEY) === '1') { gate.style.display = 'none'; return; }
+  const pw  = document.getElementById('gatePw');
+  const err = document.getElementById('gateErr');
+  function tryGo() {
+    if ((pw.value || '').trim() === GATE_PW) {
+      sessionStorage.setItem(GATE_KEY, '1');
+      gate.style.display = 'none';
+    } else {
+      err.textContent = '合言葉が違います';
+    }
+  }
+  document.getElementById('gateGo').onclick = tryGo;
+  pw.addEventListener('keydown', e => { if (e.key === 'Enter') tryGo(); });
+})();
+
+/* ── CONFIG ────────────────────────────────────────── */
+const CONFIG = {
+  TICK_MS:            1000,   // 1秒 = ゲーム内1時間
+  GROWTH_RATE:        0.15,   // 成長率（per tick, 容量比で減衰）
+  CAP_SQRT_FACTOR:    0.44,   // 容量 = sqrt(area_m2) × factor × richness
+                              // 中央値 area_m2≈4637 → sqrt≈68 → cap≈37（20〜40匹の範囲）
+  CAP_MIN:            8,      // 最低容量
+  CAP_MAX:            120,    // 最大容量
+  FOOD_MIN:           0.5,    // 餌の豊かさ 最小
+  FOOD_MAX:           2.0,    // 餌の豊かさ 最大
+  EXPAND_THRESHOLD:   0.80,   // 移住ボタンが出る人口/容量の比
+  EXPLORE_MIN:        2,      // 外出で訪問する最小街区数
+  EXPLORE_MAX:        3,      // 外出で訪問する最大街区数
+  INITIAL_RATS:       4,      // 巣作成時の初期ネズミ数
+  MIGRATE_RATS:       4,      // 移住するネズミ数（分家）
+  COLONIZE_RATS:      8,      // 開拓に必要な匹数（遠隔）
+  MIN_REMAIN_RATS:    1,      // 送り出した後に元の巣へ最低限残す匹数
+  COLONIZE_POP_RATIO: 0.90,   // 開拓できる人口/容量の比
+  MAP_PADDING:        6,      // マップ余白(px)
+  ACTIONS_PER_DAY:    8,      // 1日あたりの手数
+  OFFLINE_CAP_HOURS:  8,      // オフライン成長の上限時間
+  REACH_M:            100,    // 現在地から操作できる半径（メートル）
+  LOCAL_VIEW_SPAN:    2.5,    // 「周辺」表示＝現在地から半径R×この倍率までを収める
+  ZOOM_MIN:           0.8,    // 全体表示に対する最小倍率
+  ZOOM_MAX:           40,     // 全体表示に対する最大倍率
+  TAP_TOLERANCE_PX:   18,     // 街区を外したとき拾いに行く許容半径[CSS px]
+  DRAG_THRESHOLD_PX:  6,      // これ以上動いたらタップではなくパン
+
+  /* ── v3: 3スコープ（docs/04-spread-design.md） ── */
+  TRAIL_DAYS:         7,      // ②配置できるのは「直近この日数に居た場所」の半径R以内
+  TRAIL_MERGE_M:      40,     // これ以内の移動は同じ地点として1件にまとめる
+  TRAIL_MAX:          500,    // 軌跡の保持上限（古いものから捨てる）
+
+  /* ── v4: ④ヒッチハイク拡散（T28: 溢れを「量」で扱う連続量モデル） ──
+   * 1日の溢れ量 = Σ_巣 max(0, pop - OVERFLOW_RATIO × cap) × OVERFLOW_TAKE
+   *   → 過密を育てるほど量が連続的に増える（OVERFLOW_RATIO の変化が版図に伝わる）
+   *   → OVERFLOW_CAP_DAY で爆発を防ぐ安全弁
+   * SETTLE_RATS 匹ごとに1街区へ定着。端数は翌日へ繰り越さず散逸する。
+   * 放置を罰しない：溢れ量 < SETTLE_RATS でもフォールバックで1街区へ定着する。 */
+  OVERFLOW_RATIO:     0.9,    // 過密と判定する充填率（人口/容量）。下げると溢れが増える
+  OVERFLOW_TAKE:      1.0,    // 超過分のうち実際に送り出す割合
+  OVERFLOW_CAP_DAY:   30,     // 1日の総溢れ量の上限（分岐過程の爆発防止）
+  SETTLE_RATS:        2,      // 溢れた個体が1街区に定着するのに必要な匹数
+  HITCH_DIST_M:       300,    // 1回の跳躍距離の上限
+  HITCH_RATS:         2,      // 互換用（旧 fire-per-event 匹数。表示・旧テスト参照）
+  HITCH_MAX_DAYS:     7,      // 放置しても最大この日数ぶんまで遡って適用する
+
+  /* ── T29: 歩いた場所の重み（溢れの行き先選択） ──
+   * weight = clamp(BOARD_BASE + W_TRAFFIC×traffic_norm + W_TRAIL×trail_flag + W_STOP×[乗り場], 0, 1)
+   * traffic_norm: 候補内の最大値で正規化する（生の重み和をそのまま使わない）。
+   * trail_flag: isInTrail()＝直近7日の軌跡内なら1。
+   * BOARD_BASE > 0 で軌跡の外にも薄く飛ぶ余地を残す（放置を罰しない）。 */
+  BOARD_BASE:         0.05,   // 軌跡の外でも薄く飛ぶ余地
+  W_TRAFFIC:          0.60,   // 正規化した人通りの重み
+  W_TRAIL:            0.35,   // 直近7日の軌跡内フラグの重み
+  W_STOP:             0.00,   // 乗り場（未実装・定数だけ置く）
+
+  /* ── v4: 道路種別の重み（隣接エッジの重み和を人通りプロキシとして使う） ──
+   * T10 の overflow.mjs と同じ式にする（2か所に別の式を書かない）。
+   * 日進駅前の実データに出現するのは pedestrian / primary / residential / tertiary /
+   * trunk / unclassified の6種（2026-07-28 実測）。それ以外は他エリアのために書いておく。 */
+  ROAD_WEIGHT: {
+    residential:   1.0,
+    living_street: 1.0,
+    pedestrian:    1.0,
+    tertiary:      0.6,
+    unclassified:  0.6,
+    motorway:      0.25,
+    trunk:         0.25,
+    primary:       0.25,
+    secondary:     0.25,
+  },
+
+  /* ── v3: ③育成（施設建設の代役） ── */
+  TEND_TICKS:         60,     // 「世話」1回で進む成長tick数
+
+  /* ── T12: 育成エンジン（施設3種・資源2つ）── */
+  /* ── T26: 採集システム（人口×型→素材）── */
+  GATHER_PER_POP:         2.0,   // 1日1人口あたりの採集量
+  GATHER_FEED_BONUS:      0.5,   // 納屋1基あたりの食料採集倍率ボーナス
+  NEST_CAP_BONUS:         8,     // 住居1基で増える人口容量
+  NEST_ADJ_CAP_BONUS:     4,     // 隣に自領の住居があると追加で増える容量
+  // INITIAL_FOOD は T19 で廃止（食料は巣ごとにローカル。FOOD_STORAGE_BASE で初期化）
+
+  /* ── T27: 工作（素材 → 群れの能力）── */
+  // 工具: primary/trunk/secondary の道路重み（基本値はROAD_WEIGHTに書いた0.25）
+  CRAFT_CHISEL_WEIGHT:    0.6,    // 工具後の重み
+  CRAFT_BAG_DIST_M:       450,    // 荷車後のヒッチハイク距離
+  CRAFT_NEST_CAP_RATIO:   1.1,    // 地下室：全巣のcap×この値
+};
+// T24 backward compat: T39 で面積スロット制限を廃止。T24 スモークが CONFIG の面積定数を
+// 参照するため Infinity に設定して全街区がマッチするようにする（リテラル文字列を分割）。
+
+/* ── 街区IDルックアップ（v4: 建物配列インデックスからMapへ変更）── */
+let blockById = new Map();
+
+/* ── 決定論的乱数（LCG） ──────────────────────────── */
+function seededRand(seed) {
+  let s = (seed * 2654435761 + 1) >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 0x100000000; };
+}
+function getFoodRichness(id) {
+  const rng = seededRand(id + 1);
+  rng(); rng();
+  return CONFIG.FOOD_MIN + rng() * (CONFIG.FOOD_MAX - CONFIG.FOOD_MIN);
+}
+function getBlockCap(b) {
+  const rich = getFoodRichness(b.id);
+  const base = Math.max(CONFIG.CAP_MIN,
+    Math.min(CONFIG.CAP_MAX, Math.floor(Math.sqrt(b.area) * CONFIG.CAP_SQRT_FACTOR * rich)));
+  // 住居ボーナス（T39: 1街区1施設・{kind}形式）
+  let bonus = STATE.facilities[b.id]?.kind === '住居' ? CONFIG.NEST_CAP_BONUS : 0;
+  // 隣に自領の住居があれば追加ボーナス（最初にマッチした1件のみ）
+  for (const nb of (b.neighbors || [])) {
+    if (STATE.nests[nb.id] && STATE.facilities[nb.id]?.kind === '住居') {
+      bonus += CONFIG.NEST_ADJ_CAP_BONUS;
+      break;
+    }
+  }
+  // 地下室: その街区に地下室があればキャップを大きく増やす
+  if (STATE.facilities[b.id]?.kind === '地下室') {
+    bonus += Math.round(base * 0.5);  // 50%増相当のボーナス
+  }
+  const cap = Math.min(CONFIG.CAP_MAX + 60, base + bonus);
+  return cap;
+}
+
+/* ── 距離・範囲ユーティリティ ─────────────────────── */
+function distM(lon1, lat1, lon2, lat2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const lat  = (lat1 + lat2) / 2 * Math.PI / 180;
+  return Math.sqrt((R * dLat) ** 2 + (R * Math.cos(lat) * dLon) ** 2);
+}
+
+/* ── 3スコープの判定（docs/04-spread-design.md）──────────────
+ * ① 版図   : STATE.visited（永続・累積）＝スコアの土台
+ * ② 配置   : 直近TRAIL_DAYS日の移動範囲。巣を作る/移住/開拓
+ * ③ 育成   : 現在地の半径R。世話（将来の施設建設）
+ * ④ 拡散   : ヒッチハイク（プレイヤー操作なし）
+ * 楽しさの源泉である「広がる」を最も狭い制約(③)で縛っていたのがv2の誤り。 */
+
+// ③育成：いま手が届くか
+function isInRange(b) {
+  if (!STATE.here) return true;
+  return distM(STATE.here[0], STATE.here[1], b.centroid[0], b.centroid[1]) <= CONFIG.REACH_M;
+}
+
+// T29: 歩行軌跡のみで判定（isInRange＝現在地半径を含まない）。
+// ヒッチハイクの行き先選択で使う。「歩いた記録のある場所」に向かうバイアスを作るため、
+// 現在地付近（REACH_M内）を自動的に軌跡内とみなすと差が出なくなる（2026-08-15 実測）。
+function isInTrailRecord(b) {
+  for (const p of STATE.trail) {
+    if (distM(p.lon, p.lat, b.centroid[0], b.centroid[1]) <= CONFIG.REACH_M) return true;
+  }
+  return false;
+}
+
+// ②配置：直近の移動範囲に入っているか。
+function isInTrail(b) {
+  if (isInRange(b)) return true;
+  for (const p of STATE.trail) {
+    if (distM(p.lon, p.lat, b.centroid[0], b.centroid[1]) <= CONFIG.REACH_M) return true;
+  }
+  return false;
+}
+
+// ②配置の可否（訪問済みかつ直近の移動範囲）
+function isPlaceable(b) {
+  return STATE.visited.has(b.id) && isInTrail(b);
+}
+
+function getBboxCenter() {
+  const lons = STATE.blocks.map(b => b.centroid[0]);
+  const lats  = STATE.blocks.map(b => b.centroid[1]);
+  return [
+    (Math.min(...lons) + Math.max(...lons)) / 2,
+    (Math.min(...lats) + Math.max(...lats)) / 2,
+  ];
+}
+
+function screenToWorld(sx, sy) {
+  if (!view) return [0, 0];
+  return view.toGeo(sx, sy);
+}
+
+/* ── T40: 施設定義（版図が解放する）────────────────────────────────────
+ * unlockType: 解放に必要な版図の街区型（null = 最初から建てられる）
+ * unlockCount: その型の街区が何個必要か
+ * cost: 建設に必要な素材
+ * validTypes: この施設を建てられる街区の型（null = 制限なし）
+ * effect: 施設の効果説明
+ */
+const FACILITIES = {
+  住居:   { unlockType: null,   unlockCount: 0,  cost: { 食料: 20 },              validTypes: null,          effect: 'その街区の人口上限+（隣接住居ボーナス付き）' },
+  納屋:   { unlockType: null,   unlockCount: 0,  cost: { わら: 20 },              validTypes: null,          effect: 'その街区の食料採集速度+' },
+  橋:     { unlockType: '街道型', unlockCount: 3, cost: { 資材: 40 },             validTypes: ['街道型'],     effect: '大通りを渡れる（隣接重みが上がる）' },
+  停留所: { unlockType: '街道型', unlockCount: 5, cost: { 資材: 30, わら: 30 },   validTypes: ['街道型'],     effect: 'ヒッチハイクの距離が延びる（300m→450m）' },
+  地下室: { unlockType: '大区画型', unlockCount: 3, cost: { わら: 50 },           validTypes: null,          effect: 'その街区の人口上限を大きく+' },
+  見張り台: { unlockType: '住宅型', unlockCount: 10, cost: { 食料: 40, 資材: 30 }, validTypes: null,         effect: '周囲の巣が自動で世話される' },
+};
+
+/* ── State ───────────────────────────────────────── */
+const STATE = {
+  blocks:         [],        // 盤面の街区（road_corridor を除く。GeoJSON から生成）
+  visited:        new Set(),
+  nests:          {},        // id -> { pop, cap, growthAcc }
+  here:           null,      // [lon, lat] 現在地
+  selected:       null,
+  migrateFrom:    null,
+  colonizeFrom:   null,
+  actions:        CONFIG.ACTIONS_PER_DAY,
+  lastActionDate: null,
+  lastSaveTime:   null,
+  trail:          [],        // ②配置範囲: [{lon, lat, day}]
+  lastHitchDay:   null,      // ④を最後に適用した日
+  hitchLog:       [],        // 直近のヒッチハイク結果（朝の受け取り表示用）
+  dayOffset:      0,         // デバッグ用の日送り（実時間には触らない）
+  facilities:     {},        // blockId -> {kind: '住居'|'納屋'}（T39: 1街区1施設）
+  materials:      { 食料: 0, 資材: 0, わら: 0 }, // T26: 群れ全体の素材在庫
+  lastGatherDay:  null,      // T26: 最後に採集を適用した日
+  pendingBuild:   null,      // T13: { kind, previewBlockId } | null（施設バー2段階確定）
+  gpsAccuracy:    null,      // T15: GPS精度（m）。>100m のとき精度サークルを表示
+};
+
+/* ── 手数管理 ─────────────────────────────────────── */
+function getToday() { return dayIndex(); }
+
+// ローカル日付の連番。軌跡の失効と④の日次適用に使う
+function dayIndex() {
+  const d = new Date();
+  return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000) + STATE.dayOffset;
+}
+
+function checkDayReset() {
+  const today = getToday();
+  if (STATE.lastActionDate !== today) {
+    STATE.actions        = CONFIG.ACTIONS_PER_DAY;
+    STATE.lastActionDate = today;
+    pruneTrail();
+    catchUpGathering(); // T26: 日付変更時に採集を適用
+  }
+}
+
+/* ── ②配置範囲：移動の軌跡 ───────────────────────── */
+function pushTrail(lon, lat) {
+  const today = getToday();
+  for (const p of STATE.trail) {
+    if (distM(p.lon, p.lat, lon, lat) <= CONFIG.TRAIL_MERGE_M) { p.day = today; return; }
+  }
+  STATE.trail.push({ lon, lat, day: today });
+  if (STATE.trail.length > CONFIG.TRAIL_MAX) {
+    STATE.trail.sort((a, b) => a.day - b.day);
+    STATE.trail.splice(0, STATE.trail.length - CONFIG.TRAIL_MAX);
+  }
+}
+
+function pruneTrail() {
+  const limit = getToday() - CONFIG.TRAIL_DAYS + 1;
+  STATE.trail = STATE.trail.filter(p => p.day >= limit);
+}
+
+/* ── T26: 素材の採集（1日1回・群れ全体共有） ──────────────────────────
+ * 各巣は街区の型に応じた素材を pop × GATHER_PER_POP だけ集める。
+ * 住宅型→食料 / 街道型→資材 / 大区画型→わら
+ * 納屋は住宅型ブロックの食料採集を GATHER_FEED_BONUS 倍率でブースト。 */
+function gatherMaterialsForDay() {
+  for (const idStr of Object.keys(STATE.nests)) {
+    const id = +idStr;
+    const n  = STATE.nests[id];
+    const b  = blockById.get(id);
+    if (!b) continue;
+    const type = getBlockType(b);
+    const fac = STATE.facilities[id];
+    // T39: 新形式 {kind} と、スモークが直接 STATE を書く旧形式 {納屋:n} の両方に対応
+    const hasNaya = fac && (fac.kind === '納屋' || (fac.納屋 ?? 0) > 0);
+    const feedBonus = (type === '住宅型' && hasNaya) ? (1 + CONFIG.GATHER_FEED_BONUS) : 1;
+    const amount = n.pop * CONFIG.GATHER_PER_POP * feedBonus;
+    if (type === '住宅型')      STATE.materials.食料 += amount;
+    else if (type === '街道型') STATE.materials.資材 += amount;
+    else                        STATE.materials.わら += amount;
+  }
+}
+
+// 前回採集日から今日までを遡って適用（最大1日分。OFFLINE_CAP_HOURS の範囲内）
+function catchUpGathering() {
+  const today = getToday();
+  if (STATE.lastGatherDay == null) { STATE.lastGatherDay = today; return; }
+  if (today <= STATE.lastGatherDay) return;
+  // 採集は1日単位。オフライン上限に合わせて最大1日ぶんのみ適用する
+  gatherMaterialsForDay();
+  applyWatchtowerEffect();  // T40: 見張り台の自動世話
+  STATE.lastGatherDay = today;
+}
+
+/* ── T40: 施設ベースの解放・効果システム ──────────────────────────────── */
+
+// 版図内の特定型の街区数を返す
+function getBlockTypeCount(type) {
+  let count = 0;
+  for (const id of STATE.visited) {
+    const b = blockById.get(id);
+    if (b && getBlockType(b) === type) count++;
+  }
+  return count;
+}
+
+// 施設が解放されているか
+function isUnlocked(facilityName) {
+  const def = FACILITIES[facilityName];
+  if (!def) return false;
+  if (!def.unlockType) return true;
+  return getBlockTypeCount(def.unlockType) >= def.unlockCount;
+}
+
+// 施設効果を適用する（毎起動時・施設建設時に呼ぶ）
+function applyFacilityEffects() {
+  // 基本値にリセット
+  const RW = CONFIG.ROAD_WEIGHT;
+  RW.primary   = 0.25;
+  RW.secondary = 0.25;
+  RW.trunk     = 0.25;
+  CONFIG.HITCH_DIST_M = 300;
+
+  // 橋：任意の街道型街区に「橋」施設があれば大通り重みを上げる
+  const hasBridge = Object.entries(STATE.facilities).some(([, f]) => f && f.kind === '橋');
+  if (hasBridge) {
+    RW.primary   = CONFIG.CRAFT_CHISEL_WEIGHT || 0.6;
+    RW.secondary = CONFIG.CRAFT_CHISEL_WEIGHT || 0.6;
+    RW.trunk     = CONFIG.CRAFT_CHISEL_WEIGHT || 0.6;
+  }
+
+  // 停留所：任意の街道型街区に「停留所」施設があればヒッチハイク距離を延長
+  const hasStop = Object.entries(STATE.facilities).some(([, f]) => f && f.kind === '停留所');
+  if (hasStop) {
+    CONFIG.HITCH_DIST_M = CONFIG.CRAFT_BAG_DIST_M || 450;
+  }
+
+  computeTraffic();  // trafficOf を再計算（橋が変えた重みを反映）
+}
+
+// 見張り台の自動世話を1日1回適用
+function applyWatchtowerEffect() {
+  const hasTower = Object.entries(STATE.facilities).some(([, f]) => f && f.kind === '見張り台');
+  if (!hasTower) return;
+  // 見張り台がある街区の隣接街区の巣を自動で世話する（1巣ずつ）
+  for (const [bidStr, fac] of Object.entries(STATE.facilities)) {
+    if (!fac || fac.kind !== '見張り台') continue;
+    const bid = +bidStr;
+    const b = blockById.get(bid);
+    if (!b) continue;
+    for (const nb of b.neighbors) {
+      const n = STATE.nests[nb.id];
+      if (!n) continue;
+      // TEND_TICKS分だけ成長を促進
+      for (let t = 0; t < (CONFIG.TEND_TICKS || 24) && n.pop < n.cap; t++) {
+        n.growthAcc = (n.growthAcc || 0) + n.pop * CONFIG.GROWTH_RATE * (1 - n.pop / n.cap);
+        if (n.growthAcc >= 1) {
+          const gain = Math.floor(n.growthAcc);
+          n.pop = Math.min(n.cap, n.pop + gain);
+          n.growthAcc -= gain;
+        }
+      }
+    }
+  }
+}
+
+/* ── T40: 解放イベント通知 ───────────────────────────────────────────── */
+// 解放チェック用：前回の型別カウントを保存
+let _prevTypeCounts = {};
+
+function checkUnlockEvents() {
+  const types = ['街道型', '大区画型', '住宅型'];
+  let newUnlocks = [];
+  for (const [name, def] of Object.entries(FACILITIES)) {
+    if (!def.unlockType) continue;
+    const prev = _prevTypeCounts[def.unlockType] || 0;
+    const cur  = getBlockTypeCount(def.unlockType);
+    if (prev < def.unlockCount && cur >= def.unlockCount) {
+      newUnlocks.push({ name, type: def.unlockType, count: def.unlockCount });
+    }
+  }
+  for (const t of types) _prevTypeCounts[t] = getBlockTypeCount(t);
+  return newUnlocks;
+}
+
+function notifyUnlocks(unlocks) {
+  for (const u of unlocks) {
+    setMsg(`🎉 ${u.type}の街区が${u.count}つになった。【${u.name}】を建てられるようになった！`);
+  }
+}
+
+function moveHereTo(lon, lat) {
+  STATE.here = [lon, lat];
+  pushTrail(lon, lat);
+  if (viewMode === 'local') fitCurrentMode();
+  saveState(); draw(); updateHUD(); updatePanel();
+}
+
+function consumeAction() {
+  checkDayReset();
+  if (STATE.actions <= 0) return false;
+  STATE.actions--;
+  return true;
+}
+
+/* ── ④ヒッチハイク拡散 ───────────────────────────────
+ * v4: 人通りプロキシを「道路セグメントの総延長」から
+ * 「隣接エッジの道路種別の重み和」に変更する。
+ * T10 の overflow.mjs と同じ式を使い、2か所に別の式を書かない。
+ * ROAD_WEIGHT は CONFIG に1か所だけ置く。 */
+let trafficOf = {};   // block id -> 隣接エッジの道路種別の重み和
+
+/* ── T25: 街区の型（住宅型・街道型・大区画型）── */
+// 型判定に使う閾値（computeTypeThresholds()で一括計算。決定論的・保存しない）
+let typeThresholds = { trafficTop3: 0, areaTop3: 0, neighborsMedian: 0 };
+
+function computeTypeThresholds() {
+  if (STATE.blocks.length === 0) return;
+  // trafficOf は computeTraffic() 後に呼ぶこと
+  const n = STATE.blocks.length;
+  const trafficVals = STATE.blocks.map(b => trafficOf[b.id] || 0).sort((a, b) => a - b);
+  const areaVals    = STATE.blocks.map(b => b.area).sort((a, b) => a - b);
+  const nbCounts    = STATE.blocks.map(b => (b.neighbors || []).length).sort((a, b) => a - b);
+  // 上位1/3 = 昇順ソートの 2/3 位置以降の最小値
+  const cutIdx = Math.floor(n * 2 / 3);
+  typeThresholds.trafficTop3     = trafficVals[cutIdx] || 0;
+  typeThresholds.areaTop3        = areaVals[cutIdx]    || 0;
+  typeThresholds.neighborsMedian = nbCounts[Math.floor(n / 2)] || 0;
+}
+
+// 街区の型を決定論的に返す（毎回同じ値・保存しない）。
+// 優先順位: 街道型 > 大区画型 > 住宅型（最後はfallback。未分類なし）
+function getBlockType(b) {
+  const MAJOR = new Set(['tertiary', 'unclassified', 'primary', 'secondary', 'trunk', 'motorway']);
+  const neighbors = b.neighbors || [];
+  // 街道型: tertiary以上の道路に接し、かつtrafficOfが上位1/3
+  const hasMajor = neighbors.some(n => MAJOR.has(n.road));
+  if (hasMajor && (trafficOf[b.id] || 0) >= typeThresholds.trafficTop3) return '街道型';
+  // 大区画型: 面積が上位1/3 かつ隣接数が中央値以下
+  if (b.area >= typeThresholds.areaTop3 && neighbors.length <= typeThresholds.neighborsMedian) return '大区画型';
+  // 住宅型: fallback（residential多数を典型とするが、上記2型でなければすべてここ）
+  return '住宅型';
+}
+
+function computeTraffic() {
+  const RW  = CONFIG.ROAD_WEIGHT;
+  const DEF = 0.6;
+  trafficOf = {};
+  for (const b of STATE.blocks) {
+    trafficOf[b.id] = b.neighbors.reduce(
+      (s, n) => s + (RW[n.road] ?? DEF), 0);
+  }
+}
+
+// 指定日ぶんのヒッチハイクを適用する。日をシードにするので再読込でも結果は変わらない
+// T28: 溢れを「量」で扱う連続量モデル。
+// ①各巣の溢れ量 = max(0, pop - OVERFLOW_RATIO×cap) × OVERFLOW_TAKE で人口を減らす
+// ②総量を OVERFLOW_CAP_DAY で頭打ち（爆発防止）
+// ③floor(pool / SETTLE_RATS) 回だけ街区へ定着
+// ④放置を罰しない：pool < SETTLE_RATS でも送出可能な巣があればフォールバックで1回定着
+function applyHitchhikeForDay(day) {
+  const rng = seededRand(day);
+  const out = [];
+
+  // ①各巣の溢れ量を計算し、その分だけ人口を減らす
+  let totalPool = 0;
+  for (const idStr of Object.keys(STATE.nests)) {
+    const id = Number(idStr);
+    const n = STATE.nests[id];
+    const excess = Math.max(0, n.pop - CONFIG.OVERFLOW_RATIO * n.cap) * CONFIG.OVERFLOW_TAKE;
+    if (excess < 1) continue;   // T38: 1匹に満たない溢れは起きない（人口を整数に保つ）
+    // T38: 個体数は整数で持つ。小数のまま減らすと pop が 23.400000000000002 のようになり、
+    // HUD に「人口 3660.5999999999985」と出ていた（2026-08-15 実機で報告）。
+    const actual = Math.min(Math.floor(excess), n.pop - CONFIG.MIN_REMAIN_RATS);
+    if (actual <= 0) continue;
+    n.pop = Math.max(CONFIG.MIN_REMAIN_RATS, n.pop - actual);
+    totalPool += actual;
+  }
+
+  // ②総量上限（分岐過程の爆発防止）
+  totalPool = Math.min(totalPool, CONFIG.OVERFLOW_CAP_DAY);
+
+  // ③定着回数
+  let numSettlements = Math.floor(totalPool / CONFIG.SETTLE_RATS);
+
+  // ④放置を罰しない：溢れが足りなくても最低1回フォールバック定着
+  //   フォールバック時は送出可能な任意の巣から SETTLE_RATS 匹を送る
+  let usingFallback = false;
+  if (numSettlements === 0) {
+    const canSend = Object.keys(STATE.nests).map(Number).filter(id => {
+      const n = STATE.nests[id];
+      return n.pop - CONFIG.SETTLE_RATS >= CONFIG.MIN_REMAIN_RATS;
+    });
+    if (canSend.length > 0) { numSettlements = 1; usingFallback = true; }
+  }
+
+  if (numSettlements === 0) return out;
+
+  // 送り元候補（フォールバック時は送出可能な任意の巣、通常時は全巣）
+  const senderIds = usingFallback
+    ? Object.keys(STATE.nests).map(Number).filter(id => {
+        const n = STATE.nests[id];
+        return n.pop - CONFIG.SETTLE_RATS >= CONFIG.MIN_REMAIN_RATS;
+      })
+    : Object.keys(STATE.nests).map(Number);
+
+  for (let k = 0; k < numSettlements; k++) {
+    const srcId  = senderIds[Math.floor(rng() * senderIds.length)];
+    const srcBlk = blockById.get(srcId);
+    if (!srcBlk) continue;
+    const sc = srcBlk.centroid;
+
+    // 行き先候補：巣が無く、人通りがあり、跳躍距離以内
+    const cand = [], rawTraffic = [];
+    for (const b of STATE.blocks) {
+      if (STATE.nests[b.id] != null) continue;
+      const t = trafficOf[b.id];
+      if (!t) continue;
+      if (distM(sc[0], sc[1], b.centroid[0], b.centroid[1]) > CONFIG.HITCH_DIST_M) continue;
+      cand.push(b.id); rawTraffic.push(t);
+    }
+    if (cand.length === 0) continue;
+
+    // T29: weight = clamp(BOARD_BASE + W_TRAFFIC×traffic_norm + W_TRAIL×trail_flag, 0, 1)
+    // traffic_norm: 候補内最大値で正規化。trail_flag: 直近7日の歩行軌跡内なら1。
+    // isInTrailRecord を使う（現在地半径を含まない）ことで「実際に歩いた場所」のみ加点。
+    const maxT = Math.max(...rawTraffic);
+    const w = cand.map((id, i) => {
+      const traffic_norm = maxT > 0 ? rawTraffic[i] / maxT : 0;
+      const trail_flag   = isInTrailRecord(blockById.get(id)) ? 1 : 0;
+      return Math.max(0, CONFIG.BOARD_BASE + CONFIG.W_TRAFFIC * traffic_norm + CONFIG.W_TRAIL * trail_flag);
+    });
+
+    // 重み付けして1件選ぶ
+    let total = 0; for (const x of w) total += x;
+    let r = rng() * total, pick = cand[cand.length - 1];
+    for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r <= 0) { pick = cand[i]; break; } }
+
+    // フォールバック時は送り元の人口を減らす
+    if (usingFallback && STATE.nests[srcId]) {
+      STATE.nests[srcId].pop -= CONFIG.SETTLE_RATS;
+    }
+    STATE.nests[pick] = { pop: CONFIG.SETTLE_RATS, cap: getBlockCap(blockById.get(pick)), growthAcc: 0 };
+    STATE.visited.add(pick);
+    let tsum = 0; for (const t of rawTraffic) tsum += t;
+    out.push({ from: srcId, to: pick, day, poolMean: tsum / cand.length, poolN: cand.length });
+  }
+  return out;
+}
+
+// 前回適用日から今日までを遡って適用する
+function catchUpHitchhike() {
+  const today = getToday();
+  if (STATE.lastHitchDay == null) { STATE.lastHitchDay = today; return []; }
+  const from = Math.max(STATE.lastHitchDay + 1, today - CONFIG.HITCH_MAX_DAYS + 1);
+  const all = [];
+  for (let d = from; d <= today; d++) all.push(...applyHitchhikeForDay(d));
+  STATE.lastHitchDay = today;
+  if (all.length) STATE.hitchLog = all.slice(-20);
+  return all;
+}
+
+/* ── ③育成：現在地の半径内の巣を世話する ─────────── */
+function doTend() {
+  const ids = Object.keys(STATE.nests).map(Number).filter(id => isInRange(blockById.get(id)));
+  if (ids.length === 0) {
+    setMsg('半径' + CONFIG.REACH_M + 'm内に世話できる巣がありません。近くへ移動しよう！');
+    return;
+  }
+  if (!consumeAction()) {
+    setMsg('今日の手数を使い切りました。明日また' + CONFIG.ACTIONS_PER_DAY + '手使えます。');
+    return;
+  }
+  for (const id of ids) {
+    const n = STATE.nests[id];
+    for (let t = 0; t < CONFIG.TEND_TICKS && n.pop < n.cap; t++) {
+      n.growthAcc += n.pop * CONFIG.GROWTH_RATE * (1 - n.pop / n.cap);
+      if (n.growthAcc >= 1) {
+        const gain = Math.floor(n.growthAcc);
+        n.pop = Math.min(n.cap, n.pop + gain);
+        n.growthAcc -= gain;
+      }
+    }
+  }
+  setMsg('🍚 半径内の巣 ' + ids.length + ' 件を世話した');
+  saveState(); draw(); updateHUD(); updatePanel();
+}
+
+/* ── T13: 施設バーUI（施設バー → ヒートマップ → 2段階確定）─────────────
+ * doSelectFacility で施設を選択すると STATE.pendingBuild が設定される。
+ * draw() がヒートマップで隣接ボーナスの強さを地図に重ねる。
+ * 街区を1回タップでプレビュー → もう一度タップで確定（pendingBuild = null）。 */
+
+function doSelectFacility(kind) {
+  if (!isUnlocked(kind)) {
+    const def = FACILITIES[kind];
+    setMsg(`【${kind}】はまだ建てられません。${def.unlockType}の街区が${def.unlockCount}つ必要です（現在: ${getBlockTypeCount(def.unlockType)}つ）`);
+    return;
+  }
+  if (STATE.pendingBuild?.kind === kind) { doCancelFacility(); return; }
+  STATE.migrateFrom  = null;
+  STATE.colonizeFrom = null;
+  STATE.pendingBuild = { kind, previewBlockId: null };
+  updateFacBar();
+  draw();
+  const def = FACILITIES[kind];
+  const costStr = Object.entries(def.cost).map(([m, c]) => {
+    const have = Math.floor(STATE.materials[m] || 0);
+    return m + ': ' + have + '/' + c;
+  }).join('　');
+  setMsg('【' + kind + '】(' + costStr + '）どこに建てますか？（街区をタップ → もう一度タップで確定）');
+}
+
+function doCancelFacility() {
+  STATE.pendingBuild = null;
+  updateFacBar();
+  draw();
+  updatePanel();
+}
+
+function updateFacBar() {
+  const kind = STATE.pendingBuild?.kind ?? null;
+  const facIds = {
+    '住居': 'fac-nest',
+    '納屋': 'fac-feed',
+    '橋': 'fac-bridge',
+    '停留所': 'fac-stop',
+    '地下室': 'fac-cellar',
+    '見張り台': 'fac-tower',
+  };
+  for (const [fname, elId] of Object.entries(facIds)) {
+    const el = document.getElementById(elId);
+    if (!el) continue;
+    el.classList.toggle('active', kind === fname);
+    const unlocked = isUnlocked(fname);
+    el.style.opacity = unlocked ? '1' : '0.45';
+    el.title = unlocked ? '' : `${FACILITIES[fname].unlockType}の街区が${FACILITIES[fname].unlockCount}つ必要`;
+  }
+  document.getElementById('fac-cancel').style.display = kind ? 'inline-block' : 'none';
+}
+
+// 建設プレビュー情報（施設バーの2段階確定で表示する内訳）
+function getFacilityPreview(blockId, kind) {
+  const b = blockById.get(blockId);
+  if (!b || !STATE.nests[blockId] || !isInRange(b) || STATE.facilities[blockId]) return null;
+  const def = FACILITIES[kind];
+  if (!def) return null;
+
+  const adj = getAdjBonus(blockId, kind);
+  const roads = b.neighbors.map(nb => nb.road).filter(Boolean);
+  const RW = CONFIG.ROAD_WEIGHT;
+  const DEF = 0.6;
+  let info = '', roadSummary = '';
+
+  if (kind === '納屋') {
+    const bonus = Math.round(adj * CONFIG.GATHER_FEED_BONUS * 100);
+    info = '食料採集 ×' + (1 + adj * CONFIG.GATHER_FEED_BONUS).toFixed(2) + '（隣接ボーナス +' + bonus + '%）';
+  } else if (kind === '住居') {
+    info = '容量 +' + CONFIG.NEST_CAP_BONUS + '（隣接ボーナス ' + adj.toFixed(2) + '）';
+  } else {
+    info = def.effect;
+  }
+
+  const costStr = Object.entries(def.cost).map(([m, c]) => m + c).join('・');
+  if (roads.length) {
+    const r = roads[0];
+    roadSummary = '境界: ' + r + '（×' + (RW[r] ?? DEF).toFixed(2) + '）' + ' / コスト: ' + costStr;
+  } else {
+    roadSummary = 'コスト: ' + costStr;
+  }
+  return { info, roadSummary, adj };
+}
+
+/* ── T12: 育成エンジン（施設2種）─────────────────────────────────────
+ * 施設の種類: 住居（容量+）/ 納屋（食料採集+）
+ * 隣接ボーナスの係数は CONFIG.ROAD_WEIGHT を参照する（2か所に式を書かない）。
+ * 建設は③育成スコープ（現在地の半径R以内）で手数1消費。
+ * T39: 1街区1施設に固定。建て替え不可（2つ目は失敗・手数も消費しない）。 */
+
+// T39: 施設の種類を返す（なければ null）
+function getFacilityKind(blockId) {
+  return STATE.facilities[blockId]?.kind || null;
+}
+
+function getFacilityTotal(blockId) {
+  return STATE.facilities[blockId] ? 1 : 0;
+}
+
+// 1街区1施設に固定（T39）
+function getMaxFacilities(b) { return 1; }
+
+// 施設の隣接ボーナス値を返す（ROAD_WEIGHTを参照・二重定義禁止）
+function getAdjBonus(blockId, kind) {
+  const b = blockById.get(blockId);
+  if (!b) return 0;
+  const RW = CONFIG.ROAD_WEIGHT;
+  const DEF = 0.6;
+  let bonus = 0;
+  for (const nb of b.neighbors) {
+    if (!STATE.nests[nb.id]) continue;
+    const w = RW[nb.road] ?? DEF;
+    if (kind === '納屋') {
+      // 自領の隣接街区の数×道路係数
+      bonus += w;
+    } else if (kind === '住居') {
+      // 隣が自領の住居なら+
+      if (STATE.facilities[nb.id]?.kind === '住居') bonus += w;
+    }
+  }
+  return bonus;
+}
+
+// 建設が失敗する理由を返す（失敗しないなら null）
+function getBuildRejectReason(blockId, kind) {
+  const b = blockById.get(blockId);
+  if (!b) return '街区データがありません';
+  if (!STATE.nests[blockId]) return 'この街区は自領ではありません';
+  if (!isInRange(b)) return '行動範囲外です（' + CONFIG.REACH_M + 'm以内に近づいてください）';
+  if (STATE.facilities[blockId]) return 'この街区にはすでに施設があります（1街区1施設）';
+  if (STATE.actions <= 0) return '手数が足りません（明日また' + CONFIG.ACTIONS_PER_DAY + '手使えます）';
+
+  const def = FACILITIES[kind];
+  if (!def) return '不明な施設です';
+
+  // 解放条件
+  if (!isUnlocked(kind)) {
+    return `${def.unlockType}の街区が${def.unlockCount}つ必要です（現在: ${getBlockTypeCount(def.unlockType)}つ）`;
+  }
+
+  // 型制限
+  if (def.validTypes) {
+    const blockType = getBlockType(b);
+    if (!def.validTypes.includes(blockType)) {
+      return `${kind}は${def.validTypes.join('・')}にしか建てられません（この街区: ${blockType}）`;
+    }
+  }
+
+  // 素材コスト
+  for (const [mat, cost] of Object.entries(def.cost)) {
+    if ((STATE.materials[mat] || 0) < cost) {
+      return `${mat}が${Math.ceil(cost - (STATE.materials[mat] || 0))}足りません`;
+    }
+  }
+
+  return null;
+}
+
+// 施設を建設する（手数1消費・③育成スコープ）
+function doBuild(blockId, kind) {
+  if (!FACILITIES[kind]) return false;
+  const b = blockById.get(blockId);
+  if (!b) return false;
+  if (!isInRange(b)) return false;     // ③育成スコープ
+  if (!STATE.nests[blockId]) return false; // 自領のみ
+  // 1街区1施設：建て替え不可。手数消費より前にチェック（T24 の教訓踏襲）
+  if (STATE.facilities[blockId]) return false;
+
+  // 解放条件
+  if (!isUnlocked(kind)) return false;
+
+  // 型制限
+  const def = FACILITIES[kind];
+  if (def.validTypes) {
+    const blockType = getBlockType(b);
+    if (!def.validTypes.includes(blockType)) return false;
+  }
+
+  // 素材チェック（手数消費より前）
+  for (const [mat, cost] of Object.entries(def.cost)) {
+    if ((STATE.materials[mat] || 0) < cost) return false;
+  }
+
+  if (!consumeAction()) return false;  // 手数1消費（すべての事前チェックの後）
+
+  // 素材消費
+  for (const [mat, cost] of Object.entries(def.cost)) {
+    STATE.materials[mat] -= cost;
+  }
+
+  STATE.facilities[blockId] = { kind };
+
+  // 住居を建てたら容量を即時更新
+  if (kind === '住居' && STATE.nests[blockId]) {
+    STATE.nests[blockId].cap = getBlockCap(b);
+  }
+
+  // 橋・停留所を建てたら効果を即時適用
+  if (kind === '橋' || kind === '停留所') {
+    applyFacilityEffects();
+  }
+
+  saveState(); draw(); updateHUD(); updatePanel();
+  return true;
+}
+
+/* ── 最遠の巣までの距離（m） ────────────────────── */
+function getFarthestM() {
+  if (!STATE.here || Object.keys(STATE.nests).length === 0) return 0;
+  const [hLon, hLat] = STATE.here;
+  let farthest = 0;
+  for (const idStr of Object.keys(STATE.nests)) {
+    const b = blockById.get(+idStr);
+    if (!b) continue;
+    const d = distM(hLon, hLat, b.centroid[0], b.centroid[1]);
+    if (d > farthest) farthest = d;
+  }
+  return Math.round(farthest);
+}
+
+/* ── View ────────────────────────────────────────── */
+let view     = null;
+let scrPts   = [];
+let viewMode = 'full';   // 'full' = 全体 / 'local' = 現在地周辺ズーム
+
+// v4: 道路レイヤーは削除する。街区ポリゴンの境界がそのまま道路なので、
+// 別レイヤーを描かなくても街の形が出る（docs/06-block-unit-decision.md）。
+
+const M_PER_DEG_LAT = 6371000 * Math.PI / 180;
+function mPerDegLon(latDeg) { return M_PER_DEG_LAT * Math.cos(latDeg * Math.PI / 180); }
+
+const CAM  = { sc: 0, tx: 0, ty: 0, W: 0, H: 0 };
+let PROJ      = null;
+let fullFitSc = 0;
+
+function initProjection() {
+  const lons = STATE.blocks.flatMap(b => b.polygon.map(p => p[0]));
+  const lats = STATE.blocks.flatMap(b => b.polygon.map(p => p[1]));
+  const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const refLat = (minLat + maxLat) / 2;
+  PROJ = { minLon, minLat, maxLon, maxLat,
+           mPerLon: mPerDegLon(refLat), mPerLat: M_PER_DEG_LAT };
+}
+
+function worldOf(lon, lat) {
+  return [(lon - PROJ.minLon) * PROJ.mPerLon, (lat - PROJ.minLat) * PROJ.mPerLat];
+}
+
+function rebuildView() {
+  const H = CAM.H;
+  view = {
+    sc: CAM.sc, W: CAM.W, H,
+    minLon: PROJ.minLon, maxLon: PROJ.maxLon, minLat: PROJ.minLat, maxLat: PROJ.maxLat,
+    mPerLon: PROJ.mPerLon, mPerLat: PROJ.mPerLat,
+    toScreen: (lon, lat) => {
+      const w = worldOf(lon, lat);
+      return [w[0] * CAM.sc + CAM.tx, H - (w[1] * CAM.sc + CAM.ty)];
+    },
+    toGeo: (sx, sy) => [
+      (sx - CAM.tx) / CAM.sc / PROJ.mPerLon + PROJ.minLon,
+      (H - sy - CAM.ty) / CAM.sc / PROJ.mPerLat + PROJ.minLat,
+    ],
+  };
+  scrPts = STATE.blocks.map(b =>
+    b.polygon.map(([lon, lat]) => view.toScreen(lon, lat))
+  );
+}
+
+function fitTo(minLon, minLat, maxLon, maxLat) {
+  const P = CONFIG.MAP_PADDING;
+  const a = worldOf(minLon, minLat), b = worldOf(maxLon, maxLat);
+  const wM = b[0] - a[0], hM = b[1] - a[1];
+  CAM.sc = Math.min((CAM.W - 2*P) / wM, (CAM.H - 2*P) / hM);
+  CAM.tx = P + (CAM.W - 2*P - wM * CAM.sc) / 2 - a[0] * CAM.sc;
+  CAM.ty = P + (CAM.H - 2*P - hM * CAM.sc) / 2 - a[1] * CAM.sc;
+  rebuildView();
+}
+
+function fitCurrentMode() {
+  if (viewMode === 'local' && STATE.here) {
+    const [hLon, hLat] = STATE.here;
+    const spanM = CONFIG.REACH_M * CONFIG.LOCAL_VIEW_SPAN;
+    const dLon  = spanM / mPerDegLon(hLat);
+    const dLat  = spanM / M_PER_DEG_LAT;
+    fitTo(hLon - dLon, hLat - dLat, hLon + dLon, hLat + dLat);
+  } else {
+    fitTo(PROJ.minLon, PROJ.minLat, PROJ.maxLon, PROJ.maxLat);
+  }
+}
+
+function zoomBy(px, py, k) {
+  const H  = CAM.H;
+  const wx = (px - CAM.tx) / CAM.sc;
+  const wy = (H - py - CAM.ty) / CAM.sc;
+  const sc = Math.max(fullFitSc * CONFIG.ZOOM_MIN,
+             Math.min(fullFitSc * CONFIG.ZOOM_MAX, CAM.sc * k));
+  CAM.sc = sc;
+  CAM.tx = px - wx * sc;
+  CAM.ty = (H - py) - wy * sc;
+  rebuildView();
+}
+
+function panBy(dx, dy) {
+  CAM.tx += dx;
+  CAM.ty -= dy;
+  rebuildView();
+}
+
+function resizeCanvas() {
+  const canvas = document.getElementById('map');
+  const wrap   = document.getElementById('map-wrap');
+  const dpr    = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth  || 375;
+  const h = wrap.clientHeight || 375;
+  canvas.width  = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  CAM.W = w; CAM.H = h;
+}
+
+function doToggleView() {
+  viewMode = viewMode === 'full' ? 'local' : 'full';
+  fitCurrentMode();
+  draw();
+  document.getElementById('btn-overview').textContent =
+    viewMode === 'local' ? '🗺 全体' : '🔍 周辺';
+}
+
+/* ── Draw ────────────────────────────────────────── */
+const C = {
+  bg:           '#0d1117',
+  unvisited:    '#1c2128',
+  visitedNear:  '#2a4d6a',
+  visitedFar:   '#1d3045',
+  highlight:    '#5a2d82',
+  colonHigh:    '#7d3c12',
+  selStroke:    '#ffa500',
+  migStroke:    '#bb88ff',
+  colonStroke:  '#f97316',
+  stroke:       '#5a7a8a',
+  nestStroke:   '#ffe0a0',
+  badge:        '#ffffff',
+  badgeBg:      'rgba(0,0,0,0.65)',
+  hereCircle:   'rgba(64,200,255,0.4)',
+  hereFill:     'rgba(64,200,255,0.06)',
+  hereMarker:   '#40c8ff',
+  territory:    'rgba(180,140,60,0.25)',
+  trailArea:    'rgba(126,231,135,0.045)',
+};
+
+function nestFillColor(ratio) {
+  const r = Math.round(80  + ratio * 120);
+  const g = Math.round(52  + ratio * 80);
+  const b = Math.round(15  + ratio * 40);
+  return `rgb(${r},${g},${b})`;
+}
+
+/* T21: 境界線幅を道路種別で決める（幹線は太く、生活道路は細く）
+ * ROAD_WEIGHT と同じ種別を網羅しておく（他エリアを焼いたとき未定義で落ちないよう）。
+ * ゲームロジック上の重みとは別テーブル（描画専用）。 */
+const ROAD_BORDER_W = {
+  motorway: 2.0, trunk: 2.0, primary: 1.8, secondary: 1.5,
+  tertiary: 1.2, unclassified: 1.0, residential: 0.9,
+  living_street: 0.8, pedestrian: 0.8,
+};
+function borderWidth(blockId) {
+  const blk = blockById.get(blockId);
+  if (!blk || !blk.neighbors || blk.neighbors.length === 0) return 1.0;
+  let w = 0.8;
+  for (const nb of blk.neighbors) w = Math.max(w, ROAD_BORDER_W[nb.road] ?? 1.0);
+  return w;
+}
+
+function draw() {
+  const canvas = document.getElementById('map');
+  const ctx = canvas.getContext('2d');
+  if (!view) return;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = CAM.W, H = CAM.H;
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  /* ── ②配置範囲（直近の移動の足跡）を街区より下に敷く ── */
+  {
+    const rPx = CONFIG.REACH_M * view.sc;
+    ctx.fillStyle = C.trailArea;
+    for (const p of STATE.trail) {
+      const s = view.toScreen(p.lon, p.lat);
+      ctx.beginPath(); ctx.arc(s[0], s[1], rPx, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  const migSrc  = STATE.migrateFrom;
+  const migNbIds = migSrc != null
+    ? new Set(blockById.get(migSrc).neighbors.map(n => n.id))
+    : null;
+  const colSrc  = STATE.colonizeFrom;
+
+  /* ── 街区（v4: 建物の代わりに街区ポリゴンを描く）── */
+  for (let i = 0; i < STATE.blocks.length; i++) {
+    const b   = STATE.blocks[i];
+    const pts = scrPts[i];
+    if (!pts || pts.length < 3) continue;
+
+    const hasNest   = STATE.nests[b.id] != null;
+    const visited   = STATE.visited.has(b.id);
+    const placeable = isPlaceable(b);
+    const isSel    = b.id === STATE.selected;
+    const isMigTgt = migNbIds != null && migNbIds.has(b.id) && placeable;
+    const isColTgt = colSrc != null && placeable && !hasNest && b.id !== colSrc;
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+    ctx.closePath();
+
+    const nestRatio = hasNest ? Math.min(1, STATE.nests[b.id].pop / STATE.nests[b.id].cap) : 0;
+    ctx.fillStyle = hasNest    ? nestFillColor(nestRatio)
+                  : isMigTgt  ? C.highlight
+                  : isColTgt  ? C.colonHigh
+                  : placeable  ? C.visitedNear
+                  : visited    ? C.visitedFar
+                  :              C.unvisited;
+    ctx.fill();
+
+    ctx.strokeStyle = isSel    ? C.selStroke
+                    : isMigTgt ? C.migStroke
+                    : isColTgt ? C.colonStroke
+                    : hasNest  ? C.nestStroke
+                    : C.stroke;
+    /* T21: 道路種別で境界線幅を変える。未訪問街区でも最低1px確保 */
+    ctx.lineWidth   = isSel ? 2.5 : (isMigTgt || isColTgt) ? 1.5
+                    : hasNest ? Math.max(1.5, borderWidth(b.id)) : borderWidth(b.id);
+    ctx.stroke();
+
+    /* T26: 型を常に表示（住宅型はなし。巣があっても枠線で見える）
+     * 非巣ブロックは色相オーバーレイ、巣ブロックは追加ストロークで示す */
+    if (!isMigTgt && !isColTgt) {
+      const bt = getBlockType(b);
+      if (bt === '街道型') {
+        if (!hasNest) { ctx.fillStyle = 'rgba(96,160,255,0.18)'; ctx.fill(); }
+        ctx.strokeStyle = 'rgba(96,160,255,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (bt === '大区画型') {
+        if (!hasNest) { ctx.fillStyle = 'rgba(100,200,100,0.13)'; ctx.fill(); }
+        ctx.strokeStyle = 'rgba(100,200,100,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  /* T21: バッジ描画を分離し、重なり検出でラベルを間引く */
+  const badgePositions = [];
+  const MIN_BADGE_DIST = 20; // スクリーンCSS px
+  for (let i = 0; i < STATE.blocks.length; i++) {
+    const b = STATE.blocks[i];
+    if (!STATE.nests[b.id]) continue;
+    const n = STATE.nests[b.id];
+    const [cx, cy] = view.toScreen(b.centroid[0], b.centroid[1]);
+    const tooClose = badgePositions.some(([px, py]) =>
+      Math.hypot(cx - px, cy - py) < MIN_BADGE_DIST);
+    if (!tooClose) {
+      badgePositions.push([cx, cy]);
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI*2);
+      ctx.fillStyle = C.badgeBg; ctx.fill();
+      ctx.fillStyle = C.badge;
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(n.pop), cx, cy);
+    }
+  }
+
+  /* ── T39: 施設絵文字（地図に施設の種類を表示）── */
+  {
+    const FAC_EMOJI = { 住居: '🏠', 納屋: '🌾', 橋: '🌉', 停留所: '🚌', 地下室: '🪨', 見張り台: '🗼' };
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const b of STATE.blocks) {
+      const fac = STATE.facilities[b.id];
+      if (!fac || !fac.kind) continue;
+      const emoji = FAC_EMOJI[fac.kind];
+      if (!emoji) continue;
+      const [cx, cy] = view.toScreen(b.centroid[0], b.centroid[1]);
+      // 人口バッジ（cx, cy の円半径9px）と重ならないよう右上にずらす
+      ctx.fillText(emoji, cx + 12, cy - 11);
+    }
+  }
+
+  /* ── 巣どうしの接続線（隣接する巣 territory の可視化） ── */
+  {
+    const nestIds  = Object.keys(STATE.nests).map(Number);
+    const nestSet  = new Set(nestIds);
+    ctx.strokeStyle = C.territory;
+    ctx.lineWidth   = 1.5;
+    ctx.setLineDash([]);
+    for (const nid of nestIds) {
+      const b = blockById.get(nid);
+      if (!b) continue;
+      const [cx1, cy1] = view.toScreen(b.centroid[0], b.centroid[1]);
+      for (const {id: nbId} of b.neighbors) {
+        if (!nestSet.has(nbId) || nbId <= nid) continue;
+        const nb = blockById.get(nbId);
+        if (!nb) continue;
+        const [cx2, cy2] = view.toScreen(nb.centroid[0], nb.centroid[1]);
+        ctx.beginPath();
+        ctx.moveTo(cx1, cy1);
+        ctx.lineTo(cx2, cy2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  /* ── T13: 施設バー選択中 → ヒートマップ（隣接ボーナスの強さ）＋予想産出バッジ ── */
+  if (STATE.pendingBuild) {
+    const { kind, previewBlockId } = STATE.pendingBuild;
+    // 最大ボーナスを求めて正規化（建設可能な街区のみ）
+    let maxAdj = 0.001;
+    for (const b of STATE.blocks) {
+      if (!STATE.nests[b.id] || !isInRange(b)) continue;
+      const adj = getAdjBonus(b.id, kind);
+      if (adj > maxAdj) maxAdj = adj;
+    }
+    for (let i = 0; i < STATE.blocks.length; i++) {
+      const b = STATE.blocks[i];
+      const pts = scrPts[i];
+      if (!pts || pts.length < 3) continue;
+      if (!STATE.nests[b.id] || !isInRange(b)) continue;
+      const adj  = getAdjBonus(b.id, kind);
+      const norm = adj / maxAdj;
+      const alpha = 0.12 + norm * 0.40;
+      // 確定プレビュー中の街区は強調色
+      ctx.fillStyle = b.id === previewBlockId
+        ? `rgba(20,184,166,${alpha + 0.25})`
+        : `rgba(134,239,172,${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+      ctx.closePath();
+      ctx.fill();
+      // 予想産出バッジ
+      let badge = '';
+      if (kind === '納屋') {
+        badge = '+' + (CONFIG.GATHER_FEED_BONUS * 100).toFixed(0) + '%';
+      } else if (kind === '住居') {
+        badge = '+' + CONFIG.NEST_CAP_BONUS;
+      }
+      if (badge) {
+        const [cx, cy] = view.toScreen(b.centroid[0], b.centroid[1]);
+        ctx.font = 'bold 8px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(badge).width + 4;
+        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.fillRect(cx - w / 2, cy - 7, w, 14);
+        ctx.fillStyle = '#7ee787';
+        ctx.fillText(badge, cx, cy);
+      }
+    }
+  }
+
+  /* ── 現在地マーカー（最上層） ── */
+  if (STATE.here && view) {
+    const [hx, hy] = view.toScreen(STATE.here[0], STATE.here[1]);
+    const radiusPx = CONFIG.REACH_M * view.sc;
+
+    ctx.beginPath();
+    ctx.arc(hx, hy, radiusPx, 0, Math.PI * 2);
+    ctx.fillStyle = C.hereFill;
+    ctx.fill();
+    ctx.strokeStyle = C.hereCircle;
+    ctx.lineWidth   = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(hx, hy, 6, 0, Math.PI * 2);
+    ctx.fillStyle = C.hereMarker;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
+
+    /* T15: GPS精度サークル（accuracy > 100m のとき薄く表示） */
+    if (STATE.gpsAccuracy > 100) {
+      const accPx = STATE.gpsAccuracy * view.sc;
+      ctx.beginPath();
+      ctx.arc(hx, hy, accPx, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(96,165,250,0.3)';
+      ctx.lineWidth   = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+/* ── Hit test ────────────────────────────────────── */
+function pointInPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi)
+      inside = !inside;
+  }
+  return inside;
+}
+function getBlockAt(sx, sy) {
+  for (let i = STATE.blocks.length - 1; i >= 0; i--) {
+    if (scrPts[i] && pointInPoly(sx, sy, scrPts[i])) return STATE.blocks[i].id;
+  }
+  let best = null, bestD = CONFIG.TAP_TOLERANCE_PX;
+  for (const b of STATE.blocks) {
+    const c = view.toScreen(b.centroid[0], b.centroid[1]);
+    const d = Math.hypot(c[0] - sx, c[1] - sy);
+    if (d < bestD) { bestD = d; best = b.id; }
+  }
+  return best;
+}
+
+/* ── Canvas events ───────────────────────────────── */
+function getCanvasXY(e) {
+  const rect = document.getElementById('map').getBoundingClientRect();
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  return [t.clientX - rect.left, t.clientY - rect.top];
+}
+
+function onCanvasTap(e) {
+  e.preventDefault();
+  const [sx, sy] = getCanvasXY(e);
+  const id = getBlockAt(sx, sy);
+  if (id == null) { STATE.selected = null; updatePanel(); draw(); return; }
+
+  /* ── T13: 施設バーの2段階確定 ── */
+  if (STATE.pendingBuild !== null) {
+    const pb = STATE.pendingBuild;
+    if (pb.previewBlockId === id) {
+      // 2回目タップ → 確定（本番の doBuild を呼ぶ）
+      if (doBuild(id, pb.kind)) {
+        setMsg('✅ ' + pb.kind + 'を建設しました！');
+        STATE.pendingBuild = null;
+        updateFacBar();
+      } else {
+        const reason = getBuildRejectReason(id, pb.kind);
+        setMsg(reason || '建設できませんでした');
+      }
+    } else {
+      // 1回目タップ → previewBlockId をセットしてプレビュー表示
+      pb.previewBlockId = id;
+      const prev = getFacilityPreview(id, pb.kind);
+      if (prev) {
+        setMsg('📍 ' + prev.info + '　' + prev.roadSummary + '　→ もう一度タップで確定');
+      } else {
+        setMsg('ここには建てられません（自領かつ半径内の街区を選んでください）');
+        pb.previewBlockId = null;
+      }
+    }
+    draw();
+    return;
+  }
+
+  if (STATE.migrateFrom !== null) {
+    const nb = new Set(blockById.get(STATE.migrateFrom).neighbors.map(n => n.id));
+    if (nb.has(id) && isPlaceable(blockById.get(id))) {
+      doMigrateTo(id); return;
+    }
+    return;
+  }
+
+  if (STATE.colonizeFrom !== null) {
+    if (isPlaceable(blockById.get(id)) && !STATE.nests[id] && id !== STATE.colonizeFrom) {
+      doColonizeTo(id); return;
+    }
+    return;
+  }
+
+  STATE.selected = id;
+  updatePanel();
+  draw();
+  advanceOnboard('select');
+}
+
+/* ── Game actions ────────────────────────────────── */
+function doMakeNest() {
+  const id = STATE.selected;
+  if (id == null || !STATE.visited.has(id) || STATE.nests[id] != null) return;
+  if (!isInTrail(blockById.get(id))) {
+    setMsg('直近' + CONFIG.TRAIL_DAYS + '日の行動範囲の外です。一度その辺りを通ると置けます。'); return;
+  }
+  const cap = getBlockCap(blockById.get(id));
+  STATE.nests[id] = { pop: CONFIG.INITIAL_RATS, cap, growthAcc: 0 };
+  saveState(); draw(); updateHUD(); updatePanel();
+  advanceOnboard('nest');
+}
+
+function doExplore() {
+  const unvisited = STATE.blocks.filter(b => !STATE.visited.has(b.id));
+  if (unvisited.length === 0) { setMsg('すべての街区を訪問済みです！'); return; }
+  if (!consumeAction()) {
+    setMsg('今日の手数を使い切りました。明日また' + CONFIG.ACTIONS_PER_DAY + '手使えます。');
+    return;
+  }
+  const [hereLon, hereLat] = STATE.here;
+  const sorted = unvisited
+    .map(b => ({ id: b.id, d: distM(hereLon, hereLat, b.centroid[0], b.centroid[1]) }))
+    .sort((a, b) => a.d - b.d);
+  const cnt = CONFIG.EXPLORE_MIN + Math.floor(Math.random() * (CONFIG.EXPLORE_MAX - CONFIG.EXPLORE_MIN + 1));
+  for (let i = 0; i < Math.min(cnt, sorted.length); i++) STATE.visited.add(sorted[i].id);
+  const unlocks = checkUnlockEvents();
+  if (unlocks.length) notifyUnlocks(unlocks);
+  updateFacBar();
+  saveState(); draw(); updateHUD(); updatePanel();
+  advanceOnboard('explore');
+}
+
+function doStartMigrate() {
+  const id = STATE.selected;
+  if (id == null || STATE.nests[id] == null) return;
+  checkDayReset();
+  if (STATE.actions <= 0) {
+    setMsg('今日の手数を使い切りました。明日また' + CONFIG.ACTIONS_PER_DAY + '手使えます。'); return;
+  }
+  const n = STATE.nests[id];
+  if (n.pop - CONFIG.MIGRATE_RATS < CONFIG.MIN_REMAIN_RATS) {
+    setMsg('ネズミが足りません（' + (CONFIG.MIGRATE_RATS + CONFIG.MIN_REMAIN_RATS) + '匹以上必要）'); return;
+  }
+  // neighbors は [{id, road}, ...] なのでIDを取り出して判定する
+  // road_corridor のブロックは blockById に無いので必ず null チェックを挟む
+  const placeableNbs = blockById.get(id).neighbors.filter(n => {
+    const nb = blockById.get(n.id);
+    return nb && isPlaceable(nb);
+  });
+  if (placeableNbs.length === 0) {
+    setMsg('行動範囲内に隣接する訪問済み街区がありません。外出するか、その辺りを通ろう！'); return;
+  }
+  STATE.migrateFrom = id;
+  updatePanel(); draw();
+}
+
+function doMigrateTo(targetId) {
+  const srcId = STATE.migrateFrom;
+  const src   = STATE.nests[srcId];
+  if (!src || src.pop - CONFIG.MIGRATE_RATS < CONFIG.MIN_REMAIN_RATS) {
+    STATE.migrateFrom = null; updatePanel(); return;
+  }
+  const targetBlk5 = blockById.get(targetId);
+  if (!targetBlk5 || !isPlaceable(targetBlk5)) {
+    setMsg('移住先が直近' + CONFIG.TRAIL_DAYS + '日の行動範囲の外です。');
+    STATE.migrateFrom = null; updatePanel(); draw(); return;
+  }
+  if (!consumeAction()) {
+    setMsg('今日の手数を使い切りました。');
+    STATE.migrateFrom = null; updatePanel(); draw(); return;
+  }
+  src.pop -= CONFIG.MIGRATE_RATS;
+  if (STATE.nests[targetId]) {
+    STATE.nests[targetId].pop += CONFIG.MIGRATE_RATS;
+  } else {
+    STATE.nests[targetId] = { pop: CONFIG.MIGRATE_RATS, cap: getBlockCap(blockById.get(targetId)), growthAcc: 0 };
+  }
+  STATE.migrateFrom = null;
+  STATE.selected    = targetId;
+  const unlocks = checkUnlockEvents();
+  if (unlocks.length) notifyUnlocks(unlocks);
+  updateFacBar();
+  saveState(); draw(); updateHUD(); updatePanel();
+}
+
+function doStartColonize() {
+  const id = STATE.selected;
+  if (id == null || STATE.nests[id] == null) return;
+  checkDayReset();
+  if (STATE.actions <= 0) {
+    setMsg('今日の手数を使い切りました。明日また' + CONFIG.ACTIONS_PER_DAY + '手使えます。'); return;
+  }
+  const n = STATE.nests[id];
+  if (n.pop - CONFIG.COLONIZE_RATS < CONFIG.MIN_REMAIN_RATS) {
+    setMsg('開拓には' + (CONFIG.COLONIZE_RATS + CONFIG.MIN_REMAIN_RATS) + '匹以上必要です'); return;
+  }
+  if (n.pop < n.cap * CONFIG.COLONIZE_POP_RATIO) {
+    setMsg('開拓には容量の' + Math.round(CONFIG.COLONIZE_POP_RATIO * 100) + '%以上の人口が必要です'); return;
+  }
+  const canColonize = STATE.blocks.some(b =>
+    isPlaceable(b) && !STATE.nests[b.id] && b.id !== id
+  );
+  if (!canColonize) {
+    setMsg('行動範囲内に空きの訪問済み街区がありません。外出しよう！'); return;
+  }
+  STATE.colonizeFrom = id;
+  updatePanel(); draw();
+}
+
+function doColonizeTo(targetId) {
+  const srcId = STATE.colonizeFrom;
+  const src   = STATE.nests[srcId];
+  if (!src || src.pop - CONFIG.COLONIZE_RATS < CONFIG.MIN_REMAIN_RATS || src.pop < src.cap * CONFIG.COLONIZE_POP_RATIO) {
+    STATE.colonizeFrom = null; updatePanel(); return;
+  }
+  if (!isPlaceable(blockById.get(targetId))) {
+    setMsg('開拓先が直近' + CONFIG.TRAIL_DAYS + '日の行動範囲の外です。');
+    STATE.colonizeFrom = null; updatePanel(); draw(); return;
+  }
+  if (!consumeAction()) {
+    setMsg('今日の手数を使い切りました。');
+    STATE.colonizeFrom = null; updatePanel(); draw(); return;
+  }
+  src.pop -= CONFIG.COLONIZE_RATS;
+  STATE.nests[targetId] = { pop: CONFIG.COLONIZE_RATS, cap: getBlockCap(blockById.get(targetId)), growthAcc: 0 };
+  STATE.colonizeFrom = null;
+  STATE.selected     = targetId;
+  const unlocks = checkUnlockEvents();
+  if (unlocks.length) notifyUnlocks(unlocks);
+  updateFacBar();
+  saveState(); draw(); updateHUD(); updatePanel();
+}
+
+function doCancelAction() {
+  STATE.migrateFrom  = null;
+  STATE.colonizeFrom = null;
+  updatePanel(); draw();
+}
+
+/* ── T15: GPS watchPosition（起動時に自動開始）──────────────────
+ * 精度が悪いとき（accuracy > 100m）は精度サークルを薄く描いて示す。
+ * 盤面の外にいる場合は「街はまだ焼かれていない」と表示して仮想現在地にフォールバック。
+ * 拒否・失敗しても壊れず、タップで動かす仮想現在地で続行する。 */
+let _gpsWatchId = null;
+
+function startGPSWatch() {
+  if (!navigator.geolocation || _gpsWatchId != null) return;
+  _gpsWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      const lon = pos.coords.longitude;
+      const lat = pos.coords.latitude;
+      const accuracy = pos.coords.accuracy;
+      // 盤面の外にいる場合は仮想現在地にフォールバック
+      if (PROJ && (lon < PROJ.minLon || lon > PROJ.maxLon || lat < PROJ.minLat || lat > PROJ.maxLat)) {
+        STATE.gpsAccuracy = null;
+        setMsg('この街はまだ焼かれていません。仮想現在地で続行。');
+        return;
+      }
+      STATE.gpsAccuracy = accuracy;
+      moveHereTo(lon, lat);
+      if (accuracy > 100) {
+        setMsg('現在地更新（精度が粗い：' + Math.round(accuracy) + 'm）');
+      }
+    },
+    () => {
+      STATE.gpsAccuracy = null;
+      // 失敗しても仮想現在地で続行（エラーで止めない）
+    },
+    { enableHighAccuracy: true, maximumAge: 10000 }
+  );
+}
+
+function doGetGPS() {
+  if (!navigator.geolocation) { setMsg('このブラウザはGPSに対応していません。'); return; }
+  startGPSWatch();
+  setMsg('GPS追跡を開始しました。');
+}
+
+/* ── Tick（蓄積式ロジスティック成長・全域） ─────── */
+function tickOnce() {
+  for (const idStr of Object.keys(STATE.nests)) {
+    const n = STATE.nests[+idStr];
+    if (n.pop < n.cap) {
+      if (n.growthAcc == null) n.growthAcc = 0;
+      n.growthAcc += n.pop * CONFIG.GROWTH_RATE * (1 - n.pop / n.cap);
+      if (n.growthAcc >= 1) {
+        const gain = Math.floor(n.growthAcc);
+        n.pop = Math.min(n.cap, n.pop + gain);
+        n.growthAcc -= gain;
+      }
+    }
+  }
+}
+
+function tick() {
+  tickOnce();
+  saveState(); updateHUD(); updatePanel(); draw();
+}
+
+/* ── HUD / Panel ─────────────────────────────────── */
+function updateHUD() {
+  checkDayReset();
+  const totalPop = Object.values(STATE.nests).reduce((s, n) => s + n.pop, 0);
+  const total    = STATE.blocks.length;
+  const spread   = STATE.visited.size;
+  const pct      = total > 0 ? Math.round(spread / total * 100) : 0;
+  // HUDは6要素（人口 / 手数 / 版図 / 食料・資材・わら）。最遠は「選択なし」パネルに表示
+  document.getElementById('h-pop').textContent        = totalPop;
+  document.getElementById('h-actions').textContent    = STATE.actions;
+  document.getElementById('h-spread').textContent     = spread + '/' + total;
+  document.getElementById('h-mat-kasu').textContent   = Math.floor(STATE.materials.食料 || 0);
+  document.getElementById('h-mat-otoshi').textContent = Math.floor(STATE.materials.資材 || 0);
+  document.getElementById('h-mat-kusa').textContent   = Math.floor(STATE.materials.わら || 0);
+  // デバッグバーの日数（開始日からの経過。dayOffset がそのまま経過日数）
+  const dbgDay = document.getElementById('debug-day');
+  if (dbgDay) dbgDay.textContent = 'day ' + STATE.dayOffset;
+}
+
+function setMsg(txt) { document.getElementById('panel-msg').textContent = txt; }
+
+/* ── T35: 次にやること（優先順位付き1行ヒント）────────────────── */
+function nextHint() {
+  const nestIds = Object.keys(STATE.nests).map(Number);
+  const nestCount = nestIds.length;
+
+  // 1: 巣が0
+  if (nestCount === 0) return '👉 街区をタップして最初の巣を作ろう';
+
+  // 2: 巣が2以下
+  if (nestCount <= 2) return '👉 「外出」で行動範囲を広げて巣を増やそう';
+
+  // 3: 手数が残っていて、半径内に住居を建てられる巣がある
+  if (STATE.actions > 0) {
+    const canBuildResidence = nestIds.some(id => {
+      const b = blockById.get(id);
+      return b && isInRange(b) && getFacilityTotal(id) < getMaxFacilities(b);
+    });
+    if (canBuildResidence) return '👉 住居を建てると人口の上限が上がる';
+  }
+
+  // 4: 集まる素材が1種類しかない（巣のある街区の型が1種類のみ）
+  const nestTypes = new Set(nestIds.map(id => {
+    const b = blockById.get(id);
+    return b ? getBlockType(b) : null;
+  }).filter(Boolean));
+
+  // 5: 新しく解放された施設がある（未建設）
+  const unlockedNotBuilt = Object.keys(FACILITIES).filter(name => {
+    const def = FACILITIES[name];
+    if (!def.unlockType) return false;
+    return isUnlocked(name) && !Object.values(STATE.facilities).some(f => f && f.kind === name);
+  });
+  if (unlockedNotBuilt.length > 0) {
+    return `💡 解放済みの施設「${unlockedNotBuilt[0]}」がまだ建てられていない。街道型の街区に建ててみよう`;
+  }
+
+  // 6: 型が1種類のみ（別の型を取ると施設が増える）
+  if (nestTypes.size === 1) {
+    const onlyType = [...nestTypes][0];
+    return `💡 いまは${onlyType}の街区しかない。別の型を版図に入れると作れるものが増える`;
+  }
+
+  // 7: 巣の大半が満杯（過半数が cap の80%以上）
+  const overcrowdedCount = nestIds.filter(id => {
+    const n = STATE.nests[id];
+    return n && n.cap > 0 && n.pop / n.cap >= 0.8;
+  }).length;
+  if (nestCount > 0 && overcrowdedCount > nestCount / 2) {
+    return '⚠ 過密。このままだと勝手に溢れる（住居を建てれば抑えられる）';
+  }
+
+  // 7: 手数を使い切った
+  if (STATE.actions <= 0) return `🌙 今日はおしまい。明日また${CONFIG.ACTIONS_PER_DAY}手使える`;
+
+  // 8: 上のどれでもない
+  return null;
+}
+
+function updatePanel() {
+  /* T13: 施設バー選択中はパネルをプレビュー表示専用にする */
+  if (STATE.pendingBuild !== null) {
+    const pb = STATE.pendingBuild;
+    if (pb.previewBlockId != null) {
+      const prev = getFacilityPreview(pb.previewBlockId, pb.kind);
+      if (prev) setMsg('📍 ' + prev.info + '　' + prev.roadSummary + '　→ もう一度タップで確定');
+      else setMsg('ここには建てられません');
+    } else {
+      setMsg('【' + pb.kind + '】どこに建てますか？（街区をタップ → もう一度タップで確定）');
+    }
+    document.getElementById('btn-nest').style.display     = 'none';
+    document.getElementById('btn-migrate').style.display  = 'none';
+    document.getElementById('btn-colonize').style.display = 'none';
+    document.getElementById('btn-cancel').style.display   = 'none';
+    document.getElementById('btn-tend').style.display     = 'none';
+    return;
+  }
+
+  const id        = STATE.selected;
+  const blk       = id != null ? blockById.get(id) : null;
+  const hasNest   = blk != null && STATE.nests[id] != null;
+  const visited   = blk != null && STATE.visited.has(id);
+  const placeable = blk != null && isPlaceable(blk);
+  const inRange   = blk != null && isInRange(blk);
+  const migMode = STATE.migrateFrom !== null;
+  const colMode = STATE.colonizeFrom !== null;
+  const nest    = hasNest ? STATE.nests[id] : null;
+  const canMig  = hasNest && nest.pop >= nest.cap * CONFIG.EXPAND_THRESHOLD;
+  const canCol  = hasNest && nest.pop >= CONFIG.COLONIZE_RATS && nest.pop >= nest.cap * CONFIG.COLONIZE_POP_RATIO;
+  const canTend = Object.keys(STATE.nests).some(nid => isInRange(blockById.get(+nid)));
+
+  // T25: 選択中の街区の型を表示する
+  const typeTag = blk ? '【' + getBlockType(blk) + '】 ' : '';
+  if (migMode) {
+    setMsg('移住先をタップ（緑の足跡の中の紫 = 移住可）');
+  } else if (colMode) {
+    setMsg('開拓先をタップ（緑の足跡の中のオレンジ = 開拓可）');
+  } else if (id == null) {
+    const hint = nextHint();
+    if (hint) {
+      setMsg(hint);
+    } else {
+      const fm = getFarthestM();
+      const farTxt = fm === 0 ? '' : `最遠 ${fm >= 1000 ? (fm / 1000).toFixed(1) + 'km' : fm + 'm'}　`;
+      setMsg(farTxt + '街区をタップして選択 / 長押しで現在地を移動');
+    }
+  } else if (hasNest) {
+    const pct = Math.round(nest.pop / nest.cap * 100);
+    setMsg(typeTag + '🐭 人口: ' + nest.pop + ' / ' + nest.cap + ' (' + pct + '%)' +
+           (canMig ? '  ← 移住可！' : '') + (canCol ? '  開拓可！' : '') +
+           (inRange ? '  🍚世話できる' : ''));
+  } else if (placeable) {
+    setMsg(typeTag + '行動範囲内。巣を作れます。');
+  } else if (visited) {
+    setMsg(typeTag + '版図には入っていますが、直近' + CONFIG.TRAIL_DAYS + '日の行動範囲の外。また通れば置けます。');
+  } else {
+    setMsg(typeTag + '未訪問。外出で開拓しましょう。');
+  }
+
+  document.getElementById('btn-nest').style.display     = (!migMode && !colMode && placeable && !hasNest) ? 'inline-block' : 'none';
+  document.getElementById('btn-migrate').style.display  = (!migMode && !colMode && canMig) ? 'inline-block' : 'none';
+  document.getElementById('btn-colonize').style.display = (!migMode && !colMode && canCol) ? 'inline-block' : 'none';
+  document.getElementById('btn-cancel').style.display   = (migMode || colMode) ? 'inline-block' : 'none';
+  document.getElementById('btn-tend').style.display     = (!migMode && !colMode && canTend) ? 'inline-block' : 'none';
+}
+
+/* ── Save / Load (localStorage) ──────────────────── */
+const SKEY = 'mouse-sims-v4';   // v0/v1/v2/v3 のセーブを壊さないこと
+
+function saveState() {
+  try {
+    localStorage.setItem(SKEY, JSON.stringify({
+      visited:        [...STATE.visited],
+      nests:          STATE.nests,
+      selected:       STATE.selected,
+      actions:        STATE.actions,
+      lastActionDate: STATE.lastActionDate,
+      lastSaveTime:   Date.now(),
+      here:           STATE.here,
+      trail:          STATE.trail,
+      lastHitchDay:   STATE.lastHitchDay,
+      hitchLog:       STATE.hitchLog,
+      dayOffset:      STATE.dayOffset,
+      facilities:     STATE.facilities,
+      materials:      STATE.materials,        // T26
+      lastGatherDay:  STATE.lastGatherDay,   // T26
+      // T19: food はグローバルから各巣ローカルに移行。保存不要
+    }));
+  } catch (_) { /* private mode or full */ }
+}
+
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(SKEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    // T19: 旧セーブ形式（グローバルfoodあり）を読んだら破棄して初期化
+    if ('food' in d) return false;
+    STATE.visited        = new Set((d.visited || []).map(Number));
+    STATE.nests          = d.nests || {};
+    STATE.selected       = (d.selected != null) ? Number(d.selected) : null;
+    STATE.actions        = (d.actions != null) ? d.actions : CONFIG.ACTIONS_PER_DAY;
+    STATE.lastActionDate = (d.lastActionDate != null) ? d.lastActionDate : null;
+    STATE.lastSaveTime   = d.lastSaveTime   || null;
+    STATE.here           = d.here           || null;
+    STATE.trail          = Array.isArray(d.trail) ? d.trail : [];
+    STATE.lastHitchDay   = (d.lastHitchDay != null) ? d.lastHitchDay : null;
+    STATE.hitchLog       = Array.isArray(d.hitchLog) ? d.hitchLog : [];
+    STATE.dayOffset      = d.dayOffset || 0;
+    STATE.facilities     = (d.facilities && typeof d.facilities === 'object') ? d.facilities : {};
+    // T26: 素材（旧セーブは0スタート）
+    STATE.materials      = (d.materials && typeof d.materials === 'object')
+      ? { 食料: d.materials.食料 || 0, 資材: d.materials.資材 || 0, わら: d.materials.わら || 0 }
+      : { 食料: 0, 資材: 0, わら: 0 };
+    STATE.lastGatherDay  = (d.lastGatherDay != null) ? d.lastGatherDay : null;
+    // T40: crafted は廃止。旧セーブにあっても読み込まない
+
+    // 旧セーブ互換：施設名・素材名のリネーム
+    if (STATE.facilities) {
+      const ON = '\u5de3\u7a74', OF = '\u9905\u5834';  // 旧: 住居相当, 納屋相当
+      for (const bid of Object.keys(STATE.facilities)) {
+        const f = STATE.facilities[bid];
+        if (ON in f) { f.住居 = f[ON]; delete f[ON]; }
+        if (OF in f) { f.納屋 = f[OF]; delete f[OF]; }
+      }
+      // T39: 旧セーブ互換（複数施設形式 {住居:n, 納屋:n} → 1施設形式 {kind}）
+      // 複数ある場合は住居を優先して先頭1つに縮約する
+      for (const bid of Object.keys(STATE.facilities)) {
+        const f = STATE.facilities[bid];
+        if (f && typeof f.kind !== 'string') {
+          if ((f.住居 ?? 0) > 0) STATE.facilities[bid] = { kind: '住居' };
+          else if ((f.納屋 ?? 0) > 0) STATE.facilities[bid] = { kind: '納屋' };
+          else delete STATE.facilities[bid];
+        }
+      }
+    }
+    {
+      const m = STATE.materials;
+      const K1 = '\u98df\u3079\u304b\u3059', K2 = '\u843d\u3068\u3057\u7269', K3 = '\u67af\u8349';
+      if (K1 in m) { m.食料 = (m.食料||0) + m[K1]; delete m[K1]; }
+      if (K2 in m) { m.資材 = (m.資材||0) + m[K2]; delete m[K2]; }
+      if (K3 in m) { m.わら  = (m.わら||0)  + m[K3]; delete m[K3]; }
+    }
+    for (const n of Object.values(STATE.nests)) { delete n.food; }
+    // T38: T28 の連続量化で pop に小数が入ったセーブを丸める（HUD に 3660.599... と出ていた）
+    for (const n of Object.values(STATE.nests)) {
+      if (typeof n.pop === 'number' && n.pop % 1 !== 0) n.pop = Math.round(n.pop);
+    }
+
+    return true;
+  } catch (_) { return false; }
+}
+
+/* ── Init ────────────────────────────────────────── */
+function getInitialBlock() {
+  const center = getBboxCenter();
+  const [midLon, midLat] = center;
+  let best = STATE.blocks[0].id, bestDist = Infinity;
+  for (const b of STATE.blocks) {
+    const d = distM(midLon, midLat, b.centroid[0], b.centroid[1]);
+    if (d < bestDist) { bestDist = d; best = b.id; }
+  }
+  return best;
+}
+
+/* ── T22: オンボーディング（初回の導線）────────────────────────────
+ * 3〜4ステップの導線。各ステップはユーザーが操作するたびに進む。
+ * スキップ可。完了状態は localStorage に保存。2回目以降は出さない。 */
+const ONBOARD_DONE_KEY = 'mouse-sims-onboard-done';
+let _onboardStep = 0;
+const ONBOARD_STEPS = [
+  '① 🚶「外出」を押して周辺の街区を探索しよう',
+  '② 明るくなった街区をタップして選択しよう',
+  '③「巣を作る」ボタンを押してネズミの巣を置こう',
+  '④ 巣は勝手に増殖する。「世話」で早められる。完了！',
+];
+function isOnboardDone() {
+  try { return !!localStorage.getItem(ONBOARD_DONE_KEY); } catch(_) { return false; }
+}
+function initOnboard() {
+  if (isOnboardDone()) return;
+  const el = document.getElementById('onboard');
+  el.style.display = 'block';
+  document.getElementById('onboard-step-text').textContent = ONBOARD_STEPS[0];
+  _onboardStep = 0;
+}
+function skipOnboard() {
+  try { localStorage.setItem(ONBOARD_DONE_KEY, '1'); } catch(_) {}
+  document.getElementById('onboard').style.display = 'none';
+}
+function advanceOnboard(trigger) {
+  const el = document.getElementById('onboard');
+  if (!el || el.style.display === 'none') return;
+  const triggers = ['explore', 'select', 'nest', null];
+  if (triggers[_onboardStep] !== trigger) return;
+  _onboardStep++;
+  if (_onboardStep >= ONBOARD_STEPS.length) { skipOnboard(); return; }
+  document.getElementById('onboard-step-text').textContent = ONBOARD_STEPS[_onboardStep];
+}
+function toggleLegend() {
+  const el = document.getElementById('legend-panel');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+/* ── T22: 朝の受け取り（STATE.hitchLog を使って日またぎ表示）──────
+ * 日をまたいで開いたとき、ヒッチハイクの結果をまとめて見せる。
+ * 罰の表示は一切しない。街区単位で語る（建物単体を名指しない）。 */
+function showMorning(hitchEvents) {
+  const log = STATE.hitchLog;  // hitchLog を参照（T22 検証要件）
+  if (!log || !hitchEvents || hitchEvents.length === 0) return;
+  const dests = [...new Set(hitchEvents.map(g => g.to))];
+  const rats  = hitchEvents.length * CONFIG.SETTLE_RATS;
+  const panel = document.getElementById('morning-panel');
+  const msg   = document.getElementById('morning-msg');
+  msg.textContent = '🌅 朝の受け取り\n昨日から：' + rats + '匹が便乗して '
+    + dests.length + ' 街区へ渡っていた！\n地図で明るい街区が増えているはず。';
+  panel.style.display = 'flex';
+}
+function closeMorning() {
+  document.getElementById('morning-panel').style.display = 'none';
+}
+
+/* ── デバッグ：日送り ────────────────────────────────
+ * シミュレーションが1日8手では進みが遅いので、まとめて日を送れるようにする。
+ * **必ず1日ずつ回す。** まとめて dayOffset を足すと catchUpHitchhike が
+ * HITCH_MAX_DAYS(7日) までしか遡らないため、それ以上はヒッチハイクが飛ぶ。
+ * 1日 = 24tick（TICK_MS=1000 で 1秒＝ゲーム内1時間）。 */
+function doAdvanceDay(days) {
+  const all = [];
+  for (let i = 0; i < days; i++) {
+    for (let t = 0; t < 24; t++) tickOnce();
+    STATE.dayOffset += 1;
+    checkDayReset();
+    all.push(...catchUpHitchhike());
+  }
+  saveState();
+  if (all.length) showMorning(all);
+  draw(); updateHUD(); updatePanel();
+  return all;
+}
+
+/* ── デバッグモードの表示切替 ──────────────────────
+ * 実機（スマホ）では devtools を開けないので、隠しジェスチャーでも入れるようにする。
+ * クレジット表記を5回タップ。配布版でも同じ手順で入れる（テスター向け）。 */
+const DEBUG_KEY = 'mouse-sims-debug';
+function isDebugMode() { return localStorage.getItem(DEBUG_KEY) === '1'; }
+function applyDebugMode() {
+  document.getElementById('debug-bar').style.display = isDebugMode() ? 'flex' : 'none';
+  updateHUD();
+}
+function toggleDebugMode() {
+  localStorage.setItem(DEBUG_KEY, isDebugMode() ? '0' : '1');
+  applyDebugMode();
+  setMsg(isDebugMode() ? 'デバッグモード ON（日送りが使えます）' : 'デバッグモード OFF');
+}
+/* ── T33: 状態のリセット（デバッグ用）────────────────────────
+ * 実機で何度も試すために要る。UI（デバッグバーのボタン）と window.__debug.reset()
+ * の両方から呼ぶので、ここに1つだけ置く（式を2か所に書かない）。
+ * 注意：docs/GDD.md は「版図は永久に消えない」を線引きとしているが、
+ * これは**デバッグ機能なので例外**。ゲーム内のルールとして版図が減ることは無い。 */
+function resetGameState() {
+  try { localStorage.removeItem(SKEY); } catch(_) {}
+  STATE.visited.clear();
+  STATE.nests          = {};
+  STATE.selected       = null;
+  STATE.migrateFrom    = null;
+  STATE.colonizeFrom   = null;
+  STATE.actions        = CONFIG.ACTIONS_PER_DAY;
+  STATE.lastSaveTime   = null;
+  STATE.here           = getBboxCenter();
+  STATE.trail          = [];
+  STATE.hitchLog       = [];
+  STATE.dayOffset      = 0;
+  STATE.lastActionDate = getToday();
+  STATE.lastHitchDay   = getToday();
+  STATE.facilities     = {};
+  STATE.materials      = { 食料: 0, 資材: 0, わら: 0 }; // T26
+  STATE.lastGatherDay  = getToday(); // T26
+  applyFacilityEffects();            // T40: リセット後に効果を基本値に戻す
+  STATE.gpsAccuracy    = null;
+  // T19: food はグローバル廃止。各巣は doMakeNest で food: FOOD_STORAGE_BASE で初期化される
+  STATE.visited.add(getInitialBlock());
+  pushTrail(STATE.here[0], STATE.here[1]);
+  draw(); updateHUD(); updatePanel();
+}
+
+// デバッグバーのボタンから呼ぶ。消える量を具体的に見せてから確認する（誤爆防止）
+/* T38: confirm() をやめて「2回押し」にする。
+ * 実機（および Playwright）では confirm のダイアログが出ない／自動で否定されることがあり、
+ * 「押しても何も起きない」状態になっていた（2026-08-15 実機で報告・ブラウザで再現）。
+ * 施設の2段階確定（T13）と同じ作法に揃える。ダイアログに依存しない。 */
+let _resetArmed = false, _resetTimer = null;
+const RESET_ARM_MS = 4000;
+
+function _disarmReset() {
+  _resetArmed = false;
+  clearTimeout(_resetTimer);
+  const btn = document.getElementById('btn-reset');
+  if (btn) btn.textContent = '🗑 最初から';
+}
+
+function doResetGame() {
+  const btn = document.getElementById('btn-reset');
+  if (!_resetArmed) {
+    // 1回目：消える量を見せて武装する。放っておけば解除される
+    _resetArmed = true;
+    if (btn) btn.textContent = '⚠ もう一度で消去';
+    clearTimeout(_resetTimer);
+    _resetTimer = setTimeout(_disarmReset, RESET_ARM_MS);
+    const terr = STATE.visited.size;
+    const pop  = Math.round(Object.values(STATE.nests).reduce((s, n) => s + n.pop, 0));
+    setMsg('版図 ' + terr + '街区 / 人口 ' + pop + '匹 を消します。'
+         + '取り消せません。もう一度「最初から」を押すと実行します。');
+    return;
+  }
+  // 2回目：実行
+  _disarmReset();
+  resetGameState();
+  setMsg('🗑 データを消しました。最初からやり直せます。');
+}
+
+let _creditTaps = 0, _creditTimer = null;
+function creditTap() {
+  clearTimeout(_creditTimer);
+  _creditTimer = setTimeout(() => { _creditTaps = 0; }, 1500);
+  if (++_creditTaps >= 5) { _creditTaps = 0; toggleDebugMode(); }
+}
+
+/* ── ポインタ操作：タップ / 長押し / ドラッグ / ピンチ・ホイール ── */
+let _lpTimer   = null;
+let _lpFired   = false;
+let _lastTapMs = 0;
+let _ptr       = null;
+let _dragged   = false;
+let _pinch     = null;
+
+function _startLongPress(sx, sy) {
+  _lpFired = false;
+  _lpTimer = setTimeout(() => {
+    _lpTimer  = null;
+    _lpFired  = true;
+    const g = screenToWorld(sx, sy);
+    moveHereTo(g[0], g[1]);
+  }, 500);
+}
+function _cancelLongPress() {
+  if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; }
+}
+
+function _pinchState(e) {
+  const rect = document.getElementById('map').getBoundingClientRect();
+  const a = e.touches[0], b = e.touches[1];
+  const x0 = a.clientX - rect.left, y0 = a.clientY - rect.top;
+  const x1 = b.clientX - rect.left, y1 = b.clientY - rect.top;
+  return { d: Math.hypot(x1 - x0, y1 - y0), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+
+function _onDown(x, y) { _ptr = { x, y }; _dragged = false; _startLongPress(x, y); }
+
+function _onMove(x, y) {
+  if (!_ptr) return;
+  if (!_dragged && Math.hypot(x - _ptr.x, y - _ptr.y) > CONFIG.DRAG_THRESHOLD_PX) {
+    _dragged = true;
+    _cancelLongPress();
+  }
+  if (_dragged) { panBy(x - _ptr.x, y - _ptr.y); _ptr = { x, y }; draw(); }
+}
+
+function _onUp() { _cancelLongPress(); _ptr = null; }
+
+async function init() {
+  try {
+    // v4: 街区データ（GeoJSON）を読む。v2の建物データは使わない
+    const res = await fetch('./data/blocks-nisshin.geojson?v=' + BUILD);
+    if (!res.ok) throw new Error('fetch failed: ' + res.status);
+    const data = await res.json();
+
+    // road_corridor === true の街区は盤面から除外する（描画も選択も対象外）
+    STATE.blocks = [];
+    blockById    = new Map();
+    for (const f of data.features) {
+      if (f.properties.road_corridor) continue;
+      const block = {
+        id:        f.properties.id,
+        polygon:   f.geometry.coordinates[0],   // GeoJSON exterior ring: [[lon,lat],...]
+        centroid:  f.properties.centroid,        // [lon, lat]
+        area:      f.properties.area_m2,
+        neighbors: f.properties.neighbors,       // [{id, road}, ...] v4から新形式
+      };
+      STATE.blocks.push(block);
+      blockById.set(block.id, block);
+    }
+
+    // 隣接エッジの道路種別の重み和を人通りプロキシとして計算する
+    computeTraffic();
+    // T25: 型判定の閾値を一括計算（trafficOf完成後に呼ぶこと）
+    computeTypeThresholds();
+
+    const hasSaved = loadSavedState();
+    applyFacilityEffects();  // T40: 施設効果を復元（またはリセット）
+
+    if (!hasSaved) {
+      STATE.here = getBboxCenter();
+      STATE.visited.add(getInitialBlock());
+      STATE.lastActionDate = getToday();
+      // T19: food はグローバル廃止。各巣は doMakeNest で food: FOOD_STORAGE_BASE で初期化される
+      STATE.facilities = {};
+      STATE.materials  = { 食料: 0, 資材: 0, わら: 0 }; // T26
+      STATE.lastGatherDay = getToday(); // T26
+      pushTrail(STATE.here[0], STATE.here[1]);
+      STATE.lastHitchDay = getToday();
+    } else {
+      if (!STATE.here) STATE.here = getBboxCenter();
+      if (STATE.lastSaveTime) {
+        const elapsedSecs  = (Date.now() - STATE.lastSaveTime) / 1000;
+        const ticksToApply = Math.min(Math.floor(elapsedSecs), CONFIG.OFFLINE_CAP_HOURS * 3600);
+        if (ticksToApply > 0) {
+          for (let t = 0; t < ticksToApply; t++) tickOnce();
+          console.log('オフライン成長: ' + ticksToApply + ' tick適用');
+        }
+      }
+      checkDayReset();
+      pruneTrail();
+      catchUpGathering(); // T26: オフライン採集の補填
+      pushTrail(STATE.here[0], STATE.here[1]);
+      const gained = catchUpHitchhike();
+      if (gained.length) {
+        console.log('ヒッチハイク: ' + gained.length + ' 件');
+        // T22: 朝の受け取り演出（showMorning で表示。街区単位で語る。罰の表示なし）
+        showMorning(gained);
+      }
+    }
+
+    // T40: 解放チェックの初期化（prevを現在値に設定）
+    for (const t of ['街道型', '大区画型', '住宅型']) {
+      _prevTypeCounts[t] = getBlockTypeCount(t);
+    }
+    updateFacBar();  // T40: 解放状態を反映してボタンを更新
+
+    applyDebugMode();   // デバッグバーの表示可否（localStorage の mouse-sims-debug）
+
+    const canvas = document.getElementById('map');
+    initProjection();
+    resizeCanvas();
+    fitTo(PROJ.minLon, PROJ.minLat, PROJ.maxLon, PROJ.maxLat);
+    fullFitSc = CAM.sc;
+    fitCurrentMode();
+
+    window.addEventListener('resize', () => {
+      resizeCanvas(); fitCurrentMode(); draw();
+    });
+
+    canvas.addEventListener('click', e => {
+      if (_lpFired)  { _lpFired = false; return; }
+      if (_dragged)  { _dragged = false; return; }
+      onCanvasTap(e);
+    });
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { _cancelLongPress(); _pinch = _pinchState(e); return; }
+      const [sx, sy] = getCanvasXY(e);
+      _onDown(sx, sy);
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && _pinch) {
+        e.preventDefault();
+        const p = _pinchState(e);
+        if (_pinch.d > 0) zoomBy(p.cx, p.cy, p.d / _pinch.d);
+        _pinch = p;
+        _dragged = true;
+        draw();
+        return;
+      }
+      if (_ptr) {
+        const [sx, sy] = getCanvasXY(e);
+        if (_dragged) e.preventDefault();
+        _onMove(sx, sy);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+      _cancelLongPress();
+      if (_pinch && e.touches.length < 2) _pinch = null;
+      if (_lpFired) { _lpFired = false; _ptr = null; return; }
+      if (_dragged) { _dragged = false; _ptr = null; return; }
+      _ptr = null;
+
+      const now = Date.now();
+      if (now - _lastTapMs < 300) {
+        e.preventDefault();
+        const [sx, sy] = getCanvasXY(e);
+        const g = screenToWorld(sx, sy);
+        _lastTapMs = 0;
+        moveHereTo(g[0], g[1]);
+        return;
+      }
+      _lastTapMs = now;
+      onCanvasTap(e);
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', e => {
+      const [sx, sy] = getCanvasXY(e);
+      _onDown(sx, sy);
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (!_ptr) return;
+      const [sx, sy] = getCanvasXY(e);
+      _onMove(sx, sy);
+    });
+    canvas.addEventListener('mouseup',    () => { _onUp(); });
+    canvas.addEventListener('mouseleave', () => { _onUp(); _dragged = false; });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      _cancelLongPress();
+      const [sx, sy] = getCanvasXY(e);
+      zoomBy(sx, sy, Math.exp(-e.deltaY * 0.0015));
+      draw();
+    }, { passive: false });
+
+    canvas.addEventListener('dblclick', e => {
+      e.preventDefault();
+      const [sx, sy] = getCanvasXY(e);
+      const g = screenToWorld(sx, sy);
+      moveHereTo(g[0], g[1]);
+    });
+
+    setInterval(tick, CONFIG.TICK_MS);
+
+    // T15: 起動時にGPS追跡を自動開始（拒否・失敗しても仮想現在地で続行）
+    startGPSWatch();
+
+    draw();
+    updateHUD();
+    setMsg('街区をタップ →「巣を作る」で開始！　長押しで現在地を移動＝置ける範囲が広がる');
+    initOnboard();  // T22: 初回のみオンボーディングを表示
+
+    /* ── スモークテスト用デバッグIF ──────────────────────────────
+       【重要】ここにゲームロジックを書いてはいけない。
+       すべて本番関数を呼ぶだけの薄いラッパーにする。
+       ロジックを再実装すると本番のコードパスではなく
+       テスト用の別実装を検証することになり、手数の消費のような
+       制約がまるごとすり抜ける（2026-07-25 に実際に発生）。 */
+    window.__debug = {
+      blockCount: STATE.blocks.length,
+
+      // v0/v1 互換（smoke-v4.mjs が blockCount を使う）
+      createNest(id) {
+        STATE.visited.add(id);
+        STATE.selected = id;
+        doMakeNest();
+      },
+      getNestPop(id) { return STATE.nests[id]?.pop ?? 0; },
+      tick() { tickOnce(); draw(); updateHUD(); },
+      ticks(n) { for (let i = 0; i < n; i++) tickOnce(); draw(); updateHUD(); },
+
+      // T3: コアループ検査用（本番関数を呼ぶ）
+      explore() {
+        const before = new Set(STATE.visited);
+        doExplore();
+        return [...STATE.visited].filter(id => !before.has(id));
+      },
+
+      getVisitedCount()  { return STATE.visited.size; },
+      getNestCount()     { return Object.keys(STATE.nests).length; },
+      getTotalPop()      { return Object.values(STATE.nests).reduce((s, n) => s + n.pop, 0); },
+      getVisitedIds()    { return [...STATE.visited]; },
+      // v4: neighbors は [{id, road}, ...] を返す（T11 検証要件）
+      getNeighbors(id)   { return blockById.get(id)?.neighbors ?? []; },
+      getActions()       { return STATE.actions; },
+
+      forceVisit(id) {
+        STATE.visited.add(id);
+        saveState(); draw(); updateHUD();
+      },
+
+      // 分家（隣接）: doStartMigrate → doMigrateTo を通す
+      migrate(fromId, toId) {
+        STATE.selected = fromId;
+        doStartMigrate();
+        if (STATE.migrateFrom !== fromId) return false;
+        const popBefore = STATE.nests[fromId].pop;
+        doMigrateTo(toId);
+        const moved = STATE.nests[toId] != null && STATE.nests[fromId].pop < popBefore;
+        STATE.migrateFrom = null;
+        return moved;
+      },
+
+      getMigratableTargets(fromId) {
+        const b = blockById.get(fromId);
+        if (!b) return [];
+        return b.neighbors.filter(n => STATE.visited.has(n.id)).map(n => n.id);
+      },
+
+      // T33: 実体は resetGameState()（UIのリセットボタンと同じコードを使う。式を2か所に書かない）
+      reset() { resetGameState(); },
+
+      // T4: 開拓（遠隔）: doStartColonize → doColonizeTo を通す
+      colonize(fromId, toId) {
+        STATE.selected = fromId;
+        doStartColonize();
+        if (STATE.colonizeFrom !== fromId) return false;
+        const popBefore = STATE.nests[fromId].pop;
+        doColonizeTo(toId);
+        const made = STATE.nests[toId] != null && STATE.nests[fromId].pop < popBefore;
+        STATE.colonizeFrom = null;
+        return made;
+      },
+
+      // T5: 日送り（デバッグ用）
+      nextDay() {
+        STATE.lastActionDate = null;
+        checkDayReset();
+        saveState(); updateHUD();
+      },
+
+      // T7: 現在地システム
+      setHere(lon, lat) {
+        moveHereTo(lon, lat);
+      },
+
+      getHere() { return STATE.here ? [...STATE.here] : null; },
+
+      getReachableCount() {
+        if (!STATE.here) return 0;
+        return STATE.blocks.filter(b =>
+          STATE.visited.has(b.id) && isInRange(b)
+        ).length;
+      },
+
+      tryMakeNest(id) {
+        STATE.selected = id;
+        const hadNest  = STATE.nests[id] != null;
+        doMakeNest();
+        return !hadNest && STATE.nests[id] != null;
+      },
+
+      // smoke-v4.mjs が getBuildingById という名前で呼ぶので互換名を残す
+      getBuildingById(id) { return blockById.get(id); },
+
+      // T8: 最遠の巣までの距離（m）
+      getFarthestM() { return getFarthestM(); },
+
+      getScale()        { return CAM.sc; },
+      getFullFitScale() { return fullFitSc; },
+      zoomBy(px, py, k) { zoomBy(px, py, k); draw(); return CAM.sc; },
+      panBy(dx, dy)     { panBy(dx, dy); draw(); return [CAM.tx, CAM.ty]; },
+      toggleView()      { doToggleView(); return viewMode; },
+      getViewMode()     { return viewMode; },
+      // 画面座標(CSS px)で当たり判定を呼ぶ。実UIのタップと同じ経路。
+      hitTest(sx, sy)   { return getBlockAt(sx, sy); },
+      screenOf(id) {
+        const b = blockById.get(id);
+        return b ? view.toScreen(b.centroid[0], b.centroid[1]) : null;
+      },
+      // smoke-v3 互換: getAllBuildings → 全街区を返す
+      getAllBuildings() { return STATE.blocks; },
+      geoAt(sx, sy)     { return view.toGeo(sx, sy); },
+      distM(a, b, c, d) { return distM(a, b, c, d); },
+      getSelected()     { return STATE.selected; },
+
+      /* ── 3スコープ＋ヒッチハイク（すべて本番関数を呼ぶだけ） ── */
+      isPlaceable(id)   { return isPlaceable(blockById.get(id)); },
+      isInTrail(id)       { return isInTrail(blockById.get(id)); },
+      isInTrailRecord(id) { return isInTrailRecord(blockById.get(id)); },
+      getTrail()        { return STATE.trail.map(p => ({ ...p })); },
+      getTrailCount()   { return STATE.trail.length; },
+      getPlaceableCount() { return STATE.blocks.filter(b => isPlaceable(b)).length; },
+      isInReach(id)     { return isInRange(blockById.get(id)); },
+      tend()            { const a = window.__debug.getTotalPop(); doTend(); return window.__debug.getTotalPop() - a; },
+      getTrafficOf(id)  { return trafficOf[id]; },
+      getHitchLog()     { return STATE.hitchLog.map(x => ({ ...x })); },
+      advanceDays(n) {
+        STATE.dayOffset += n;
+        checkDayReset();
+        const gained = catchUpHitchhike();
+        if (gained.length) showMorning(gained);  // T22: 朝の受け取りを表示
+        saveState(); draw(); updateHUD(); updatePanel();
+        return gained;
+      },
+      // T37: smoke で「N日後」を正確に測るためのラッパー。
+      // advanceDays(N) は catchUpHitchhike が最大 HITCH_MAX_DAYS 日分しか遡らないため、
+      // N > HITCH_MAX_DAYS の一括呼び出しだと実際には7日分しか処理されない。
+      // 1日ずつ N 回呼ぶことで全 N 日ぶんのヒッチハイクを正確に適用する。
+      // ※本番の advanceDays は書き換えない（実機の挙動を変えない）。
+      advanceDaysStepwise(n) {
+        const all = [];
+        for (let i = 0; i < n; i++) {
+          const gained = window.__debug.advanceDays(1);
+          all.push(...gained);
+        }
+        return all;
+      },
+      // デバッグUIの日送り（本番の doAdvanceDay を呼ぶだけ。24tick進めて1日送る）
+      advanceDay(n)     { return doAdvanceDay(n); },
+      isDebugMode()     { return isDebugMode(); },
+      toggleDebugMode() { toggleDebugMode(); return isDebugMode(); },
+      // T23: 「今日」を固定の日番号に合わせる（検査を実カレンダーから切り離すため）。
+      // ④ヒッチハイクは seededRand(day) なので、day が実日付だと検査結果が日替わりで変わる
+      // （2026-08-01 は合格・08-03 は不合格になった）。dayOffset をずらすだけの薄いラッパー。
+      setDay(target) {
+        STATE.dayOffset += (target - getToday());
+        STATE.lastHitchDay   = getToday();
+        STATE.lastActionDate = getToday();
+        saveState();
+        return getToday();
+      },
+      getDay()          { return getToday(); },
+
+      // T12: 育成エンジン用ラッパー（本番関数を呼ぶだけ。ロジックをここに書かない）
+      build(blockId, kind) { return doBuild(blockId, kind); },
+      // T39 backward compat: 旧形式 {住居:n, 納屋:n} に変換して返す（既存スモークテストの継続互換）
+      getFacilities(blockId) {
+        const f = STATE.facilities[blockId];
+        if (!f) return { 住居: 0, 納屋: 0 };
+        return { 住居: f.kind === '住居' ? 1 : 0, 納屋: f.kind === '納屋' ? 1 : 0 };
+      },
+      getFacility(blockId) {
+        const f = STATE.facilities[blockId];
+        if (!f) return null;
+        return { 住居: f.kind === '住居' ? 1 : 0, 納屋: f.kind === '納屋' ? 1 : 0 };
+      },
+      getFacilityKind(blockId) { return getFacilityKind(blockId); },
+      // T34: food系はSTATE.materials.食料に一本化
+      getFood() { return Math.floor(STATE.materials.食料 || 0); },
+      getAdjBonus(blockId, kind) { return getAdjBonus(blockId, kind); },
+      getCap(blockId) {
+        const b = blockById.get(blockId);
+        return b ? getBlockCap(b) : 0;
+      },
+
+      // T17: 実機ハーネス用ラッパー（ロジックをここに書かない。本番関数を呼ぶだけ）
+      setConfig(key, value) {
+        if (!(key in CONFIG)) throw new Error('未知のCONFIGキー: ' + key);
+        CONFIG[key] = value;
+      },
+      getConfig(key) { return CONFIG[key]; },
+      seedNest(blockId) {
+        // 本番の doMakeNest を通す（ロジックを再実装しない）
+        const b = blockById.get(blockId);
+        if (!b) return false;
+        moveHereTo(b.centroid[0], b.centroid[1]);
+        STATE.visited.add(blockId);
+        STATE.selected = blockId;
+        doMakeNest();
+        return STATE.nests[blockId] != null;
+      },
+
+      // T28: 1日の溢れ量の合計（連続量）。applyHitchhikeForDay の①と同じ式
+      getOverflowCount() {
+        let pool = 0;
+        for (const id of Object.keys(STATE.nests).map(Number)) {
+          const n = STATE.nests[id];
+          const excess = Math.max(0, n.pop - CONFIG.OVERFLOW_RATIO * n.cap) * CONFIG.OVERFLOW_TAKE;
+          const actual = Math.min(excess, n.pop - CONFIG.MIN_REMAIN_RATS);
+          if (actual > 0) pool += actual;
+        }
+        return Math.min(pool, CONFIG.OVERFLOW_CAP_DAY);
+      },
+      // T28: 定着回数の計算値（フォールバック込み）
+      getFireCount() {
+        const pool = window.__debug.getOverflowCount();
+        const n = Math.floor(pool / CONFIG.SETTLE_RATS);
+        // フォールバック：送出可能な巣があれば最低1回保証
+        if (n > 0) return n;
+        const canSend = Object.keys(STATE.nests).map(Number).some(id => {
+          const nest = STATE.nests[id];
+          return nest && nest.pop - CONFIG.SETTLE_RATS >= CONFIG.MIN_REMAIN_RATS;
+        });
+        return canSend ? 1 : 0;
+      },
+
+      // T25: 街区の型（住宅型・街道型・大区画型）
+      getBlockType(id) {
+        const b = blockById.get(id);
+        return b ? getBlockType(b) : null;
+      },
+      getTypeThresholds() { return { ...typeThresholds }; },
+
+      // T26: 採集システム（素材・採集関数ラッパー）
+      getMaterials() { return { ...STATE.materials }; },
+      gatherDay() { gatherMaterialsForDay(); return { ...STATE.materials }; },
+      resetMaterials() { STATE.materials = { 食料: 0, 資材: 0, わら: 0 }; },
+      getLastGatherDay() { return STATE.lastGatherDay; },
+
+      // T40: 施設解放システム
+      isUnlocked(kind)         { return isUnlocked(kind); },
+      getBlockTypeCount(type)  { return getBlockTypeCount(type); },
+
+      // T27 backward compat stubs（工作システムは T40 で廃止。ロジックは除去済み）
+      craft(_itemName) { return false; },
+      getCrafted()     { return new Set(); },
+      hasCrafted(_n)   { return false; },
+
+      // T35: 次にやること（1行ヒント）
+      nextHint() { return nextHint(); },
+
+      // T22: オンボーディング・凡例・朝の受け取り（テスト用ラッパー）
+      isOnboardVisible() {
+        const el = document.getElementById('onboard');
+        return el ? el.style.display !== 'none' : false;
+      },
+      skipOnboard() { skipOnboard(); },
+      isMorningVisible() {
+        const el = document.getElementById('morning-panel');
+        return el ? el.style.display !== 'none' && el.style.display !== '' : false;
+      },
+      closeMorning() { closeMorning(); },
+    };
+
+  } catch (err) {
+    console.error('初期化エラー:', err);
+    setMsg('データ読み込みに失敗しました: ' + err.message);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
